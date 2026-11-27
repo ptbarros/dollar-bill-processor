@@ -1173,9 +1173,10 @@ class ResultsList(QWidget):
         copy_action.triggered.connect(lambda: self._copy_serial(result))
         menu.addAction(copy_action)
 
-        # Star notes: run info from the bundled star tables (Series 1995 test
-        # data for now) + a link to the online lookup, pre-filled when we know
-        # the series. $1 only -- results don't carry a denomination yet.
+        # Star notes: run info from the bundled BEP-derived star printings
+        # (patterns/data/star_notes) + a link to the online lookup, pre-filled
+        # when we know the series. $1 only -- results don't carry a
+        # denomination yet.
         if not is_multi_select:
             self._add_star_note_actions(menu, result)
 
@@ -1188,7 +1189,9 @@ class ResultsList(QWidget):
             return
         series = (result.get('series_year') or '').strip()
         menu.addSeparator()
-        info = star_notes.lookup(serial, series)
+        info = star_notes.lookup(
+            serial, series,
+            facility=star_notes.facility_from_plate(result.get('front_plate', '')))
         if info is not None:
             summary = info.summary()
             info_action = QAction(f"Star run: {summary}", self)

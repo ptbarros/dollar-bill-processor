@@ -1,32 +1,34 @@
-"""Star note run lookup (TEST: Series 1995 $1 only).
+"""Star note run lookup.
 
 Ed's request: when a star note turns up, show its production run the way he
-writes it on the label by hand, e.g. ``1.28M/8.96M Sheets Run 1 of 4``:
+writes it on the label by hand, e.g. ``3.2M/22.65M Regular Run 4 of 8``:
 
-    1.28M   size of this star run
-    8.96M   total star notes printed for that district in the series
-    Sheets  replacement usage (Sheets vs Pack)
-    Run 1 of 4  which of the district's listed runs this note is from
+    3.2M      notes in this run
+    22.65M    star notes printed for that district in the series (all runs,
+              duplicate printings included)
+    Regular   usage: "Sheets" or "Regular" (blank when the source doesn't say)
+    Run 4 of 8  this run's place among the district's runs
 
 and flag serials the BEP printed more than once (restart errors), which are
 worth more.
 
-Data (patterns/data/star_notes/, built by tools/parse_star_tables.py):
-  runs_<denom>.csv               one row per run (mycurrencycollection.com tables)
-  printings_<denom>_<series>.csv one row per monthly printing (uspapermoney.io)
+Model (matches Ed's hand lookups, e.g. 1993 B, 2013 B, 2017A L): a star *run*
+is one printing's slice of a 3.2M-serial block (100,000 sheets x 32 notes;
+run n covers serials (n-1)*3.2M+1 .. n*3.2M). A printing of 6.4M therefore
+counts as two runs, and when the BEP printed the same serials twice (e.g.
+2013 B: DC Nov 2014 and Fort Worth Jun 2016) each printing is its own run.
+Runs are numbered by block, then by print date.
 
-The two sources can disagree:
-  * 1995 B run 1: the runs table's footnote says it was printed three times,
-    the monthly chart shows a fourth printing (Sep 97). "Printed N times" comes
-    from the printings, not the footnote.
-  * 1995 A-4 and F-3/F-4 are in the monthly chart but missing from the runs
-    table. Run counts ("of N") and district totals include those chart-only
-    runs (sized from the chart), so a note can't read "Run 5 of 4".
-Runs follow the BEP's 3.2M-serial blocks (100,000 sheets x 32): run n covers
-serials (n-1)*3.2M+1 .. n*3.2M.
+Data: patterns/data/star_notes/printings_<denom>_<series>.csv, one row per
+monthly star printing (built by tools/parse_star_tables.py). Source: the
+BEP's monthly production reports, via uspapermoney.io's per-series chart for
+now. The BEP reports also say Sheets vs Regular (which quantity column the
+run is in); the chart doesn't, so `usage` is optional in the CSV.
 
-Also: online_lookup_url() builds a mycurrencycollection.com lookup link that
-opens with denomination/series/serial already filled in and searched.
+We do NOT use mycurrencycollection.com's data (no permission, per Ed
+2026-11-27). Their "est" run sizes are their own research and aren't in the
+BEP reports, so those runs can't be reproduced. online_lookup_url() only
+LINKS to their lookup, pre-filled.
 """
 
 from __future__ import annotations
@@ -45,12 +47,23 @@ LOOKUP_BASE = 'https://www.mycurrencycollection.com/reference/star-notes/lookup'
 
 RUN_BLOCK = 3_200_000
 
+_SERIAL_RE = re.compile(r'^([A-L])(\d{8})\*$')
+_MONTHS = {m: i for i, m in enumerate(
+    'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(), 1)}
+
 
 def _run_block(number: int) -> int:
     return (number - 1) // RUN_BLOCK + 1
 
 
-_SERIAL_RE = re.compile(r'^([A-L])(\d{8})\*$')
+def _month_key(month: str) -> tuple:
+    """'Sep 97' -> (1997, 9); unknown -> (9999, 99)."""
+    try:
+        name, yy = month.split()
+        yy = int(yy)
+        return (1900 + yy if yy >= 50 else 2000 + yy, _MONTHS[name])
+    except (ValueError, KeyError):
+        return (9999, 99)
 
 
 def data_dir() -> Path:
@@ -76,11 +89,19 @@ def online_lookup_url(serial: str, series: str = '', denomination: str = '1') ->
 
 
 @dataclass
-class Printing:
+class Run:
+    number: int        # place among the district's runs (1-based)
+    block: int         # 3.2M serial block
+    lo: int
+    hi: int
+    quantity: int      # notes printed in this run
     month: str
-    facility: str
-    start: int
-    end: int
+    facility: str      # 'DC' / 'FW' / ''
+    usage: str         # 'SHEET' / 'PACK' / ''
+    gapped: bool       # pre-Sep-1995: serials spread with gaps through the block
+
+    def covers(self, number: int) -> bool:
+        return self.lo <= number <= self.hi
 
 
 @dataclass
@@ -89,65 +110,65 @@ class StarRunInfo:
     series: str
     denomination: str
     district: str
-    run: Optional[int] = None          # run number as the table labels it (B-1 -> 1)
-    run_size: Optional[int] = None
-    estimated: bool = False
-    usage: str = ''                    # 'SHEET' / 'PACK' / ''
-    print_date: str = ''
-    note: str = ''
-    district_total: int = 0            # star notes printed for the district (all runs)
-    district_runs: int = 0             # number of runs for the district
-    chart_only_runs: List[int] = field(default_factory=list)  # runs only the monthly chart has
-    printings: List[Printing] = field(default_factory=list)
+    runs: List[Run] = field(default_factory=list)      # all of the district's runs
+    matches: List[Run] = field(default_factory=list)   # runs containing this serial
+    facility: str = ''                                 # facility we chose by, if any
+
+    @property
+    def run(self) -> Optional[Run]:
+        """The run this note is from: the one matching its facility when the
+        serial was printed more than once, else the earliest."""
+        if not self.matches:
+            return None
+        if self.facility:
+            for r in self.matches:
+                if r.facility == self.facility:
+                    return r
+        return self.matches[0]
 
     @property
     def times_printed(self) -> int:
-        return len(self.printings)
+        return len(self.matches)
+
+    @property
+    def district_total(self) -> int:
+        return sum(r.quantity for r in self.runs)
 
     def label_text(self) -> str:
-        """Ed's label line, e.g. '1.28M/8.96M Sheets Run 1 of 4'."""
-        if self.run is None:
+        """Ed's label line, e.g. '3.2M/22.65M Regular Run 4 of 8'."""
+        run = self.run
+        if run is None:
             return ''
-        parts = [f'{fmt_count(self.run_size)}/{fmt_count(self.district_total)}']
-        if self.usage:
-            parts.append('Sheets' if self.usage == 'SHEET' else 'Pack')
-        parts.append(f'Run {self.run} of {self.district_runs}')
+        parts = [f'{fmt_count(run.quantity)}/{fmt_count(self.district_total)}']
+        if run.usage:
+            # Ed's words: SHEET runs -> "Sheets", PACK runs -> "Regular".
+            parts.append('Sheets' if run.usage == 'SHEET' else 'Regular')
+        parts.append(f'Run {run.number} of {len(self.runs)}')
         return ' '.join(parts)
 
     def summary(self) -> str:
-        """One line for the UI: label text + estimate + duplicate flag."""
-        bits = []
+        """One line for the UI: label text + duplicate flag."""
         label = self.label_text()
-        if label:
-            bits.append(label + (' (est.)' if self.estimated else ''))
-        else:
-            bits.append('Not in any listed star run')
-        if self.run in self.chart_only_runs:
-            bits.append('run size from monthly chart (not in run table)')
+        bits = [label or 'Not in any listed star run']
         if self.times_printed > 1:
-            months = ', '.join(p.month for p in self.printings)
-            bits.append(f'printed {self.times_printed}x ({months})')
+            printings = ', '.join(
+                f'{r.month}{" " + r.facility if r.facility else ""}' for r in self.matches)
+            bits.append(f'DUPLICATE: printed {self.times_printed}x ({printings})')
+            if not self.facility and len({r.facility for r in self.matches}) > 1:
+                bits.append('check DC/FW on the note to pick the run')
         return ' · '.join(bits)
 
 
 def fmt_count(n: Optional[int]) -> str:
-    """1280000 -> '1.28M', 8960000 -> '8.96M', 3200000 -> '3.2M', 640000 -> '640K'."""
+    """Ed's style: 1280000 -> '1.28M', 4025000 -> '4.025M', 3200000 -> '3.2M',
+    640000 -> '640K'."""
     if not n:
         return '?'
     if n >= 1_000_000:
-        return f'{n / 1_000_000:.2f}'.rstrip('0').rstrip('.') + 'M'
+        return f'{n / 1_000_000:.3f}'.rstrip('0').rstrip('.') + 'M'
     if n >= 1_000:
         return f'{n / 1_000:.1f}'.rstrip('0').rstrip('.') + 'K'
     return str(n)
-
-
-@lru_cache(maxsize=None)
-def _load_runs(denomination: str) -> tuple:
-    path = data_dir() / f'runs_{denomination}.csv'
-    if not path.exists():
-        return ()
-    with open(path, newline='', encoding='utf-8') as fh:
-        return tuple(csv.DictReader(fh))
 
 
 @lru_cache(maxsize=None)
@@ -160,66 +181,63 @@ def _load_printings(denomination: str, series: str) -> tuple:
 
 
 def has_data(series: str, denomination: str = '1') -> bool:
-    series = (series or '').strip().upper()
-    return any(r['series'] == series for r in _load_runs(str(denomination)))
+    return bool(_load_printings(str(denomination), (series or '').strip().upper()))
 
 
-def lookup(serial: str, series: str, denomination: str = '1') -> Optional[StarRunInfo]:
-    """Run info for a star serial like 'B00445778*', or None if the serial isn't
-    a $1-format star or we have no data for that series."""
+def district_runs(series: str, district: str, denomination: str = '1') -> List[Run]:
+    """Split each printing into per-block runs and number them."""
+    raw = []
+    for p in _load_printings(str(denomination), series):
+        if p['district'] != district:
+            continue
+        start, end = int(p['start']), int(p['end'])
+        gapped = p.get('gapped') == 'True'
+        common = dict(month=p['month'], facility=p.get('facility', ''),
+                      usage=(p.get('usage') or '').upper(), gapped=gapped)
+        if gapped:
+            raw.append(dict(block=_run_block(start), lo=start, hi=end,
+                            quantity=int(p['quantity']), **common))
+            continue
+        for n in range(_run_block(start), _run_block(end) + 1):
+            lo, hi = max(start, (n - 1) * RUN_BLOCK + 1), min(end, n * RUN_BLOCK)
+            raw.append(dict(block=n, lo=lo, hi=hi, quantity=hi - lo + 1, **common))
+    raw.sort(key=lambda r: (r['block'], _month_key(r['month']), r['lo']))
+    return [Run(number=i, **r) for i, r in enumerate(raw, 1)]
+
+
+def lookup(serial: str, series: str, denomination: str = '1',
+           facility: str = '') -> Optional[StarRunInfo]:
+    """Run info for a star serial like 'B03607674*', or None if the serial isn't
+    a $1-format star or we have no data for that series. `facility` ('DC'/'FW',
+    e.g. from the front plate's FW mark) picks the run when the serial was
+    printed more than once."""
     m = _SERIAL_RE.match((serial or '').strip().upper())
     series = (series or '').strip().upper()
     denomination = str(denomination)
     if not m or not series or not has_data(series, denomination):
         return None
     district, number = m.group(1), int(m.group(2))
+    runs = district_runs(series, district, denomination)
+    return StarRunInfo(serial=serial.strip().upper(), series=series,
+                       denomination=denomination, district=district, runs=runs,
+                       matches=[r for r in runs if r.covers(number)],
+                       facility=(facility or '').upper())
 
-    rows = [r for r in _load_runs(denomination)
-            if r['series'] == series and r['district'] == district]
-    district_printings = [p for p in _load_printings(denomination, series)
-                          if p['district'] == district]
-    listed = {int(r['run']) for r in rows}
-    # Runs the monthly chart shows but the runs table doesn't, sized from the
-    # chart's printings (a printing can span several 3.2M run blocks).
-    chart_only = {}
-    for p in district_printings:
-        start, end = int(p['start']), int(p['end'])
-        for n in range(_run_block(start), _run_block(end) + 1):
-            if n in listed:
-                continue
-            lo, hi = max(start, (n - 1) * RUN_BLOCK + 1), min(end, n * RUN_BLOCK)
-            chart_only[n] = chart_only.get(n, 0) + (hi - lo + 1)
-    info = StarRunInfo(serial=serial.strip().upper(), series=series,
-                       denomination=denomination, district=district,
-                       district_runs=len(listed | set(chart_only)),
-                       district_total=sum(int(r['run_size'] or 0) for r in rows)
-                       + sum(chart_only.values()),
-                       chart_only_runs=sorted(chart_only))
-    for r in rows:
-        if int(r['start']) <= number <= int(r['end']):
-            info.run = int(r['run'])
-            info.run_size = int(r['run_size']) if r['run_size'] else None
-            info.estimated = r['estimated'] == 'True'
-            info.usage = r['usage']
-            info.print_date = r['print_date']
-            info.note = r['note']
-            break
-    else:
-        n = _run_block(number)
-        if n in chart_only:   # only the monthly chart knows this run
-            info.run, info.run_size = n, chart_only[n]
 
-    info.printings = [
-        Printing(p['month'], p['facility'], int(p['start']), int(p['end']))
-        for p in district_printings
-        if int(p['start']) <= number <= int(p['end'])
-    ]
-    return info
+def facility_from_plate(front_plate: str) -> str:
+    """'FW' when the front plate reads as a Fort Worth plate, else ''.
+
+    Only the positive case is trusted: a plate read without the FW mark may
+    just be an OCR miss, so we don't infer 'DC' (lookup then falls back to
+    the earliest printing, which is the original DC run in the known cases).
+    """
+    return 'FW' if (front_plate or '').strip().upper().startswith('FW') else ''
 
 
 if __name__ == '__main__':
     import sys
-    for s in (sys.argv[1:] or ['B00445778*']):
-        i = lookup(s, '1995')
+    args = sys.argv[1:] or ['1995', 'B00445778*']
+    series, serials = args[0], args[1:]
+    for s in serials:
+        i = lookup(s, series)
         print(s, '->', i.summary() if i else 'no data')
-        print('   ', online_lookup_url(s, '1995'))
