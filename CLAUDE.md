@@ -3,6 +3,10 @@
 ## Overview
 GUI application for processing dollar bill images, detecting serial numbers via OCR, and classifying them against collectible "fancy serial number" patterns.
 
+**Working for an outside contributor (not Paul)?** If you're running on a contributor's own
+PC in their fork, follow `docs/CONTRIBUTOR_SETUP.md`: setup checklist, plain-English
+working style, one change per pull request to `ptbarros/dollar-bill-processor`.
+
 ## Lua Pattern Plugin System
 
 ### Architecture
