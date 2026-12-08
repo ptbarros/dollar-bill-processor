@@ -3785,6 +3785,11 @@ class CustomPatternDialog(QDialog):
             self.dates_tab = self._create_dates_tab()             # 7
             self.tab_widget.addTab(self.dates_tab, "From Dates")
         self.tab_widget.tabBar().hide()
+        # A QTabWidget reserves room for its TALLEST page (the Test page), even
+        # though the tab bar is hidden and only one editor is ever shown. Size it
+        # by the current page only.
+        self.tab_widget.currentChanged.connect(self._size_tabs_to_current)
+        self._size_tabs_to_current(self.tab_widget.currentIndex())
 
         # Re-check the AI tab's key state whenever it's shown, so a key added in
         # Settings (via the tab's own button) takes effect on return.
@@ -3808,8 +3813,20 @@ class CustomPatternDialog(QDialog):
         back_bar.addStretch()
         editor_layout.addLayout(back_bar)
 
-        editor_layout.addWidget(header_group)
-        editor_layout.addWidget(self.tab_widget)
+        # Header + editor scroll together, so on a short screen (1080p with a
+        # taskbar, 1366x768, 125-150% scaling) the window can shrink to the work
+        # area and the OK/Cancel row below stays reachable.
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(header_group)
+        body_layout.addWidget(self.tab_widget)
+        self._body_scroll = QScrollArea()
+        self._body_scroll.setWidgetResizable(True)
+        self._body_scroll.setFrameShape(QFrame.NoFrame)
+        self._body_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._body_scroll.setWidget(body)
+        editor_layout.addWidget(self._body_scroll, 1)
 
         button_layout = QHBoxLayout()
         self.test_toggle_btn = QPushButton("Test / Preview")
@@ -3841,6 +3858,13 @@ class CustomPatternDialog(QDialog):
         self._method = None            # current editor method key
         self._test_return_index = 3    # tab to return to when leaving Test
         self.outer_stack.setCurrentIndex(0)
+
+    def _size_tabs_to_current(self, index: int):
+        for i in range(self.tab_widget.count()):
+            page = self.tab_widget.widget(i)
+            pol = QSizePolicy.Preferred if i == index else QSizePolicy.Ignored
+            page.setSizePolicy(pol, pol)
+        self.tab_widget.updateGeometry()
 
     # ---- Creation chooser (step 1) ------------------------------------------
 
@@ -3922,6 +3946,33 @@ class CustomPatternDialog(QDialog):
             self._validate_btn.setVisible(key in ('lua', 'ai', 'list'))
         self._test_return_index = idx
         self.outer_stack.setCurrentIndex(1)
+        self._grow_to_fit_page()
+
+    def _grow_to_fit_page(self):
+        """If the editor page needs more height than the window has, grow the
+        window -- only as far as the work area allows -- so the page doesn't get
+        an outer scrollbar on top of its own text box's (e.g. Describe It (AI)
+        at the default 800px). On a short screen the body still scrolls."""
+        if not self.isVisible():
+            return
+        try:
+            from PySide6.QtWidgets import QApplication
+            self._body_scroll.widget().adjustSize()
+            need = (self._body_scroll.widget().minimumSizeHint().height()
+                    - self._body_scroll.viewport().height())
+            if need <= 0:
+                return
+            ag = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+            frame_h = self.frameGeometry().height() - self.height()
+            room = ag.y() + ag.height() - self.frameGeometry().bottom() - 1
+            extra = min(need + 4, max(0, (ag.height() - frame_h) - self.height()))
+            if extra <= 0:
+                return
+            self.resize(self.width(), self.height() + extra)
+            if extra > room:  # keep the bottom (OK/Cancel) on screen
+                self.move(self.x(), max(ag.y(), self.y() - (extra - room)))
+        except Exception:
+            pass
 
     def _back_to_chooser(self):
         self.test_toggle_btn.setChecked(False)
@@ -3939,6 +3990,7 @@ class CustomPatternDialog(QDialog):
         else:
             self.tab_widget.setCurrentIndex(self._test_return_index)
             self.test_toggle_btn.setText("Test / Preview")
+        self._grow_to_fit_page()  # the Test page is taller than most editors
 
     def _pick_existing_pattern(self):
         """'Start from an existing pattern' -> pick one, clone into the Lua editor."""
