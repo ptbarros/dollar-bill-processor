@@ -691,7 +691,11 @@ class PatternDialog(QDialog):
 
         right_layout.addStretch()
 
-        splitter.addWidget(scrollable(right_panel))  # scrolls when short (150% / 1366x768) instead of overlapping
+        # Scrolls when short/narrow (150%, 1366x768) instead of overlapping or
+        # forcing the dialog wide (its content alone needed ~1070px total).
+        _details_scroll = scrollable(right_panel)
+        _details_scroll.setMinimumWidth(320)
+        splitter.addWidget(_details_scroll)
 
         # Set splitter sizes
         splitter.setSizes([400, 400])
