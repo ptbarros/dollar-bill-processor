@@ -1144,13 +1144,26 @@ class MainWindow(QMainWindow):
                 # the position clamp, the default 100,100,1200,800 opened with its
                 # right/bottom edges off a laptop screen (top-right buttons and
                 # dialog OK/Cancel below the taskbar).
-                w = max(400, min(w, ag.width()))
-                h = max(300, min(h, ag.height()))
-                x = min(max(x, ag.x()), ag.x() + ag.width() - w)
-                y = min(max(y, ag.y()), ag.y() + ag.height() - h)
+                # setGeometry() places the CLIENT area: leave room for the
+                # frame, or the title bar lands above the screen (y=-21 seen at
+                # 150%) where it can't be grabbed. Corrected with the real frame
+                # size on first show (showEvent).
+                fl, ft, fr, fb = 8, 32, 8, 8
+                w = max(400, min(w, ag.width() - fl - fr))
+                h = max(300, min(h, ag.height() - ft - fb))
+                x = min(max(x, ag.x() + fl), ag.x() + ag.width() - fr - w)
+                y = min(max(y, ag.y() + ft), ag.y() + ag.height() - fb - h)
         except Exception:
             pass
         self.setGeometry(x, y, w, h)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, "_fitted_to_screen", False):
+            self._fitted_to_screen = True
+            if not (self.isMaximized() or self.isFullScreen()):
+                from gui.screen_fit import fit_to_screen
+                fit_to_screen(self, center=False)
 
     def _save_geometry(self):
         """Save window geometry to settings."""

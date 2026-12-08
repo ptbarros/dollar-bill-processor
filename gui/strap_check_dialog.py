@@ -81,10 +81,12 @@ class StrapCheckDialog(QDialog):
         self.resize(560, 560)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(
+        intro = QLabel(
             "Type the strap's first serial and how many notes it holds. This "
             "lists which serials in that sequential run would be fancy — before "
-            "you scan it."))
+            "you scan it.")
+        intro.setWordWrap(True)  # unwrapped it opened the dialog ~827px wide
+        layout.addWidget(intro)
 
         row = QHBoxLayout()
         row.addWidget(QLabel("First serial:"))

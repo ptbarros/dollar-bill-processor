@@ -1393,6 +1393,9 @@ class PreviewPanel(QWidget):
         self.pattern_mode_label.setMaximumWidth(200)
         self.pattern_mode_label.setWordWrap(True)
         self.pattern_mode_label.setToolTip("Click to cycle through pattern overlays")
+        # Nothing to cycle until a bill is shown (it read "Gas Pump" on an empty
+        # window). _update_overlay_label shows it; clear() hides it again.
+        self.pattern_mode_label.setVisible(False)
         self.pattern_mode_label.clicked.connect(self._cycle_pattern_overlay)
         serial_images_layout.addWidget(self.pattern_mode_label)
 
@@ -2254,6 +2257,7 @@ class PreviewPanel(QWidget):
         self.split_h_viewer.set_images("", "")
         self.serial_image_1.clear()
         self.serial_image_2.clear()
+        self.pattern_mode_label.setVisible(False)
 
         # Reset all Bill Details labels
         self.serial_label.setText("-")
@@ -2970,6 +2974,7 @@ class PreviewPanel(QWidget):
 
     def _update_overlay_label(self, pattern_filter: str):
         """Set the pattern-mode label text/style to match the given filter."""
+        self.pattern_mode_label.setVisible(True)
         if pattern_filter == "__gas_pump__":
             self.pattern_mode_label.setText("Gas Pump")
             self.pattern_mode_label.setStyleSheet("""

@@ -389,7 +389,7 @@ class EbayCropDialog(QDialog):
         order_layout.addLayout(btn_layout)
         # Let the crop table take the spare vertical space so a tall window shows
         # all 12 crop rows without scrolling.
-        self.crop_table.setMinimumHeight(300)
+        self.crop_table.setMinimumHeight(150)  # scrolls; keeps the dialog fitting 150% / 1366x768
         layout.addWidget(order_group, 1)
 
         # Front Seal Settings

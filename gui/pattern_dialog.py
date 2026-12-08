@@ -29,6 +29,7 @@ from dollar_detective.settings_manager import get_settings
 
 # Import pattern recipes for wizard
 from gui.pattern_recipes import get_all_recipes, ParameterDef
+from gui.screen_fit import fit_to_screen, scrollable
 
 # Import AI pattern generator
 from gui.ai_pattern_generator import AIPatternGenerator
@@ -237,7 +238,7 @@ class PatternDialog(QDialog):
         self._exact_thread = None          # background exact-odds sweep (one at a time)
 
         self.setWindowTitle("Pattern Manager")
-        self.setMinimumSize(900, 600)
+        self.setMinimumSize(600, 400)  # layout sets the real floor (~800 wide); 600 tall blocked 1366x768 at 125%+
         self._setup_ui()
         self._load_patterns()
         self._restore_window_geometry()
@@ -402,7 +403,7 @@ class PatternDialog(QDialog):
         splitter.addWidget(left_panel)
 
         # Right panel - Details and testing
-        right_panel = QGroupBox("Details & Testing")
+        right_panel = QGroupBox("Details && Testing")  # && = a literal & (single & is a shortcut marker)
         right_layout = QVBoxLayout(right_panel)
 
         # Pattern details
@@ -570,9 +571,10 @@ class PatternDialog(QDialog):
         self.lua_script_layout = QHBoxLayout()
         # Badge kept as an (empty) placeholder so the surrounding show/hide wiring
         # stays valid; the "[Lua]" text is gone since every pattern is Lua now.
-        self.lua_script_label = QLabel("")
-        self.lua_script_label.setStyleSheet("color: #9C27B0; font-weight: bold;")
-        self.lua_script_layout.addWidget(self.lua_script_label)
+        # Not in the layout (it's always empty; as a row item its spacing indented
+        # the first button). Parented + zero-size so show()/hide() stay harmless.
+        self.lua_script_label = QLabel("", details_group)
+        self.lua_script_label.setFixedSize(0, 0)
         self.view_script_btn = QPushButton("View Script")
         self.view_script_btn.setToolTip("View the Lua source code (can be copied as a template)")
         self.view_script_btn.clicked.connect(self._view_lua_script)
@@ -593,22 +595,28 @@ class PatternDialog(QDialog):
         self.ask_ai_btn.clicked.connect(self._ask_claude_about_pattern)
         self.lua_script_layout.addWidget(self.ask_ai_btn)
 
+        # Second actions row: library management. Five buttons in one row needed
+        # ~575px and forced the details column (and the dialog) wide.
+        self.lua_script_layout.addStretch()
+        details_layout.addLayout(self.lua_script_layout)
+        self.lua_manage_layout = QHBoxLayout()
+
         self.move_pattern_btn = QPushButton("Move to Library…")
         self.move_pattern_btn.setToolTip(
             "Move this user pattern into another library (never into core or a "
             "built-in library)")
         self.move_pattern_btn.clicked.connect(self._move_pattern_to_library)
-        self.lua_script_layout.addWidget(self.move_pattern_btn)
+        self.lua_manage_layout.addWidget(self.move_pattern_btn)
 
         self.delete_pattern_btn = QPushButton("Delete")
         self.delete_pattern_btn.setToolTip("Delete this user pattern")
         self.delete_pattern_btn.setStyleSheet("QPushButton { color: #d32f2f; }")
         self.delete_pattern_btn.clicked.connect(self._delete_user_pattern)
-        self.lua_script_layout.addWidget(self.delete_pattern_btn)
+        self.lua_manage_layout.addWidget(self.delete_pattern_btn)
 
-        # End the pattern-actions row and let its buttons left-align.
-        self.lua_script_layout.addStretch()
-        details_layout.addLayout(self.lua_script_layout)
+        # End the pattern-actions rows and let their buttons left-align.
+        self.lua_manage_layout.addStretch()
+        details_layout.addLayout(self.lua_manage_layout)
 
         # Second row: the serial test area on its own line, so the actions row
         # above can't clip when several buttons show, and the input has room to
@@ -690,7 +698,16 @@ class PatternDialog(QDialog):
 
         right_layout.addStretch()
 
-        splitter.addWidget(right_panel)
+        # Scrolls when short/narrow (150%, 1366x768) instead of overlapping or
+        # forcing the dialog wide (its content alone needed ~1070px total).
+        _details_scroll = scrollable(right_panel)
+        # Content wraps/scales to fit now, so no sideways scrolling: the column is
+        # never narrower than its content's minimum.
+        _details_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # (~350px of content with every action button showing + the scrollbar;
+        # measured with a pattern selected -- at build time the buttons are hidden.)
+        _details_scroll.setMinimumWidth(380)
+        splitter.addWidget(_details_scroll)
 
         # Set splitter sizes
         splitter.setSizes([400, 400])
@@ -760,6 +777,15 @@ class PatternDialog(QDialog):
         else:
             # Default size - wide enough to show all columns
             self.resize(1100, 700)
+
+    def showEvent(self, event):
+        # The default 1100x700 (or a size saved on a bigger screen) can put the
+        # OK/Cancel row under the taskbar at 150% or on 1366x768.
+        super().showEvent(event)
+        if not getattr(self, '_fitted', False):
+            self._fitted = True
+            restored = bool(self.settings.get_custom_value('pattern_manager_geometry', None))
+            fit_to_screen(self, center=not restored)
 
     def _save_window_geometry(self):
         """Save window size and position to settings."""
@@ -862,6 +888,15 @@ class PatternDialog(QDialog):
             'core': QColor("#607D8B"),   # Blue-gray
             'user': QColor("#4CAF50"),   # Green
         }
+
+        # Show the user's own libraries even while empty, so one just made with
+        # New Library… is visible (the flat 'user' folder only when it has some).
+        try:
+            for lib in self.engine.movable_pattern_libraries():
+                if lib != 'user':
+                    libraries.setdefault(lib, [])
+        except Exception:
+            pass
 
         # Sort libraries: core first, then alphabetically
         sorted_libs = sorted(libraries.keys(), key=lambda x: (x != 'core', x))
@@ -2217,7 +2252,8 @@ class PatternDialog(QDialog):
                 self,
                 "Delete Failed",
                 f"Could not delete pattern '{pattern_name}'.\n"
-                "It may be a core pattern or the file may be protected."
+                "Built-in patterns can't be deleted (disable them instead), "
+                "or the file may be in use or protected."
             )
 
     def _ask_claude_about_pattern(self):
@@ -2885,18 +2921,14 @@ class PatternDialog(QDialog):
         super().closeEvent(event)
 
     def _discover_libraries(self) -> list:
-        """Discover all pattern library names (directories under patterns/)."""
-        libraries = []
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
-
-        if not patterns_dir.exists():
-            return libraries
-
-        for subdir in patterns_dir.iterdir():
-            if subdir.is_dir() and subdir.name not in ('lib', 'data', '__pycache__'):
-                libraries.append(subdir.name)
-
-        return sorted(libraries, key=lambda x: (x != 'core', x))
+        """Libraries a pattern can be SAVED into: the flat 'user' folder first,
+        then created/imported add-on libraries. Never core or another built-in
+        library -- those live in the install folder, which updates wipe."""
+        try:
+            libs = self.engine.movable_pattern_libraries()
+        except Exception:
+            libs = ['user']
+        return sorted(set(libs) | {'user'}, key=lambda x: (x != 'user', x.lower()))
 
     def _create_new_library(self):
         """Create a new pattern library folder."""
@@ -2909,41 +2941,31 @@ class PatternDialog(QDialog):
         if not ok or not name:
             return
 
-        # Light sanitization - just remove characters that are problematic for file systems
-        name = name.strip()
-        name = ''.join(c for c in name if c not in '<>:"/\\|?*')
-
-        if not name:
-            QMessageBox.warning(self, "Invalid Name", "Please enter a valid library name.")
+        # Created in the writable per-user patterns tree (never the install
+        # folder, which updates wipe).
+        ok, msg = self.engine.create_library(name)
+        if not ok:
+            QMessageBox.warning(self, "New Library", msg)
             return
-
-        # Check if already exists
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
-        lib_dir = patterns_dir / name
-
-        if lib_dir.exists():
-            QMessageBox.warning(self, "Already Exists", f"Library '{name}' already exists.")
-            return
-
-        # Create the directory
-        try:
-            lib_dir.mkdir(parents=True, exist_ok=True)
-            # Create a .gitkeep to ensure the folder is tracked
-            (lib_dir / '.gitkeep').touch()
-            QMessageBox.information(
-                self, "Library Created",
-                f"Library '{name}' created at:\n{lib_dir}\n\n"
-                "Add .lua pattern files to this folder, then reload patterns."
-            )
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to create library: {e}")
+        self._load_patterns()  # show the new (empty) library right away
+        QMessageBox.information(
+            self, "Library Created",
+            f"Library '{msg}' created at:\n{self.engine.library_dir(msg)}\n\n"
+            "Pick it in the Library list when you save a new pattern, or use "
+            "Move to Library… on an existing one."
+        )
 
     def _open_patterns_folder(self):
         """Open the patterns directory in the system file explorer."""
         import subprocess
         import sys
 
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
+        # The user's own (writable) patterns folder; the built-ins are read-only.
+        patterns_dir = self.engine.user_libraries_root()
+        try:
+            patterns_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
 
         if sys.platform == 'win32':
             subprocess.Popen(['explorer', str(patterns_dir)])
@@ -3148,7 +3170,7 @@ Logs appear in batch test results and "Copy for AI Debug" output.
             return True
 
         if source == 'lua' and HAS_V3_ENGINE:
-            self.engine.save_user_pattern(
+            saved = self.engine.save_user_pattern(
                 name,
                 defn.get('script', ''),
                 defn.get('description', ''),
@@ -3159,6 +3181,12 @@ Logs appear in batch test results and "Copy for AI Debug" output.
                 aka=defn.get('aka'),
                 catalog=dialog.get_catalog(),   # '' = auto-assign next free SKU
             )
+            if not saved:
+                QMessageBox.warning(
+                    self, "Could Not Save Pattern",
+                    f"Could not save '{name}' to the '{library}' library.\n"
+                    "Built-in libraries are read-only; pick your own library.")
+                return False
         else:
             # Legacy YAML rule pattern.
             self.engine.add_custom_pattern(name, defn)
@@ -3301,7 +3329,9 @@ class DigitPreviewWidget(QWidget):
         # nested arcs (radar mirror pairs, ~43px), so every pattern's digit row
         # sits at the same height whether it has arcs or not.
         self.setMinimumHeight(150)
-        self.setMinimumWidth(550)
+        # Draws at full size from ~580px wide and scales down below that (see
+        # paintEvent), so a narrow Pattern Manager doesn't clip the tiles.
+        self.setMinimumWidth(300)
 
     def set_palette_override(self, palette_bgr):
         """Preview a hypothetical palette ({name: BGR}) without touching globals."""
@@ -3356,13 +3386,20 @@ class DigitPreviewWidget(QWidget):
         spacing = 9
         num_chars = 10  # prefix + 8 digits + suffix
         total_width = num_chars * box_width + (num_chars - 1) * spacing
-        start_x = (self.width() - total_width) // 2
+        # Narrower than the full-size row (+ margin)? Draw everything scaled down
+        # uniformly; view_w/view_h are the widget size in drawing units.
+        scale = min(1.0, self.width() / float(total_width + 20))
+        if scale < 1.0:
+            painter.scale(scale, scale)
+        view_w = self.width() / scale
+        view_h = self.height() / scale
+        start_x = int(view_w - total_width) // 2
         # Vertical placement. Center the boxes in the available height, then only
         # push them down if connector arcs need MORE headroom than centering already
         # gives (deeply-nested arcs lift higher). A fixed headroom made every arc'd
         # pattern sit low even when its one shallow arc fit fine above a centered
         # row. No arcs -> just centered.
-        centered_y = max(10, (self.height() - box_height) // 2)
+        centered_y = max(10, int(view_h - box_height) // 2)
         if self.connectors:
             spans_tmp = []
             for c in self.connectors:
@@ -3743,6 +3780,8 @@ class CustomPatternDialog(QDialog):
         self.library_combo = QComboBox()
         self.library_combo.addItems(self._libraries)
         _li = self.library_combo.findText(self._initial_library)
+        if _li < 0:  # never fall back to the first entry blindly
+            _li = self.library_combo.findText('user')
         if _li >= 0:
             self.library_combo.setCurrentIndex(_li)
         header_layout.addRow("Library:", self.library_combo)
@@ -3781,6 +3820,11 @@ class CustomPatternDialog(QDialog):
             self.dates_tab = self._create_dates_tab()             # 7
             self.tab_widget.addTab(self.dates_tab, "From Dates")
         self.tab_widget.tabBar().hide()
+        # A QTabWidget reserves room for its TALLEST page (the Test page), even
+        # though the tab bar is hidden and only one editor is ever shown. Size it
+        # by the current page only.
+        self.tab_widget.currentChanged.connect(self._size_tabs_to_current)
+        self._size_tabs_to_current(self.tab_widget.currentIndex())
 
         # Re-check the AI tab's key state whenever it's shown, so a key added in
         # Settings (via the tab's own button) takes effect on return.
@@ -3804,8 +3848,20 @@ class CustomPatternDialog(QDialog):
         back_bar.addStretch()
         editor_layout.addLayout(back_bar)
 
-        editor_layout.addWidget(header_group)
-        editor_layout.addWidget(self.tab_widget)
+        # Header + editor scroll together, so on a short screen (1080p with a
+        # taskbar, 1366x768, 125-150% scaling) the window can shrink to the work
+        # area and the OK/Cancel row below stays reachable.
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.addWidget(header_group)
+        body_layout.addWidget(self.tab_widget)
+        self._body_scroll = QScrollArea()
+        self._body_scroll.setWidgetResizable(True)
+        self._body_scroll.setFrameShape(QFrame.NoFrame)
+        self._body_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._body_scroll.setWidget(body)
+        editor_layout.addWidget(self._body_scroll, 1)
 
         button_layout = QHBoxLayout()
         self.test_toggle_btn = QPushButton("Test / Preview")
@@ -3837,6 +3893,13 @@ class CustomPatternDialog(QDialog):
         self._method = None            # current editor method key
         self._test_return_index = 3    # tab to return to when leaving Test
         self.outer_stack.setCurrentIndex(0)
+
+    def _size_tabs_to_current(self, index: int):
+        for i in range(self.tab_widget.count()):
+            page = self.tab_widget.widget(i)
+            pol = QSizePolicy.Preferred if i == index else QSizePolicy.Ignored
+            page.setSizePolicy(pol, pol)
+        self.tab_widget.updateGeometry()
 
     # ---- Creation chooser (step 1) ------------------------------------------
 
@@ -3918,6 +3981,33 @@ class CustomPatternDialog(QDialog):
             self._validate_btn.setVisible(key in ('lua', 'ai', 'list'))
         self._test_return_index = idx
         self.outer_stack.setCurrentIndex(1)
+        self._grow_to_fit_page()
+
+    def _grow_to_fit_page(self):
+        """If the editor page needs more height than the window has, grow the
+        window -- only as far as the work area allows -- so the page doesn't get
+        an outer scrollbar on top of its own text box's (e.g. Describe It (AI)
+        at the default 800px). On a short screen the body still scrolls."""
+        if not self.isVisible():
+            return
+        try:
+            from PySide6.QtWidgets import QApplication
+            self._body_scroll.widget().adjustSize()
+            need = (self._body_scroll.widget().minimumSizeHint().height()
+                    - self._body_scroll.viewport().height())
+            if need <= 0:
+                return
+            ag = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+            frame_h = self.frameGeometry().height() - self.height()
+            room = ag.y() + ag.height() - self.frameGeometry().bottom() - 1
+            extra = min(need + 4, max(0, (ag.height() - frame_h) - self.height()))
+            if extra <= 0:
+                return
+            self.resize(self.width(), self.height() + extra)
+            if extra > room:  # keep the bottom (OK/Cancel) on screen
+                self.move(self.x(), max(ag.y(), self.y() - (extra - room)))
+        except Exception:
+            pass
 
     def _back_to_chooser(self):
         self.test_toggle_btn.setChecked(False)
@@ -3935,6 +4025,7 @@ class CustomPatternDialog(QDialog):
         else:
             self.tab_widget.setCurrentIndex(self._test_return_index)
             self.test_toggle_btn.setText("Test / Preview")
+        self._grow_to_fit_page()  # the Test page is taller than most editors
 
     def _pick_existing_pattern(self):
         """'Start from an existing pattern' -> pick one, clone into the Lua editor."""

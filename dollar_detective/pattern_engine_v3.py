@@ -8,6 +8,7 @@ Script patterns provide rich visualization with custom highlights and connectors
 """
 
 import re
+import sys
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, TYPE_CHECKING
 from dataclasses import dataclass, field
@@ -167,6 +168,12 @@ class PatternEngineV3:
         else:
             self.user_patterns_dir = self.patterns_dir / "user"
 
+        # Pull back any user patterns an older version saved into the install
+        # folder (which the installer wipes) before loading. Frozen only.
+        self._rescued_files: List[Path] = []
+        if getattr(sys, "frozen", False):
+            self._rescue_stray_user_patterns()
+
         # Load Lua patterns
         self.lua_patterns: Dict[str, LuaPatternInfo] = {}
         # Patterns whose internal name collided with an already-loaded one (the
@@ -180,6 +187,9 @@ class PatternEngineV3:
         # {sku: {"display": str, "circ": float|None, "unc": float|None}}
         self.price_overrides: Dict[str, dict] = {}
         self.reload_price_overrides()
+
+        if self._rescued_files:
+            self._restamp_rescued_catalogs()
 
     @property
     def settings(self) -> Optional['SettingsManager']:
@@ -273,11 +283,9 @@ class PatternEngineV3:
         root = self.user_libraries_root()
         if not root or not root.exists():
             return []
-        skip = {'lib', 'data', '__pycache__', 'user'}
-        bundled = {p.name for p in self.patterns_dir.iterdir()
-                   if p.is_dir()} if self.patterns_dir.exists() else set()
+        skip = set(self._NON_LIBRARY_DIRS) | {'user'} | self.shipped_library_names()
         return sorted(d.name for d in root.iterdir()
-                      if d.is_dir() and d.name not in skip and d.name not in bundled)
+                      if d.is_dir() and d.name not in skip)
 
     def remove_library(self, library_name: str) -> bool:
         """Delete an imported add-on library folder, then reload. Only a user-side,
@@ -300,6 +308,109 @@ class PatternEngineV3:
     SHIPPED_LIBRARIES = frozenset({'core', 'Nicks', 'Essentials'})
     _NON_LIBRARY_DIRS = frozenset({'lib', 'data', '__pycache__'})
 
+    def shipped_library_names(self) -> set:
+        """Read-only built-in libraries: the curated set, plus (when the bundle is
+        a separate read-only tree, i.e. frozen) every library folder in it."""
+        names = set(self.SHIPPED_LIBRARIES)
+        root = self.user_libraries_root()
+        if root != self.patterns_dir and self.patterns_dir.exists():
+            names |= {p.name for p in self.patterns_dir.iterdir()
+                      if p.is_dir() and p.name not in self._NON_LIBRARY_DIRS
+                      and p.name != 'user'}
+        return names
+
+    def library_dir(self, library: str) -> Path:
+        """Writable folder for a user-side library ('user' = the flat personal
+        folder). Raises ValueError for a built-in library or a bad name -- user
+        patterns must never be written into the (read-only, wiped-on-update)
+        bundle."""
+        library = (library or "user").strip()
+        if library == "user":
+            return self.user_patterns_dir
+        if (not library or library in self._NON_LIBRARY_DIRS
+                or library in self.shipped_library_names()
+                or any(c in library for c in '<>:"/\\|?*') or library in ('.', '..')):
+            raise ValueError(f"'{library}' is a built-in library; patterns can't be saved there.")
+        return self.user_libraries_root() / library
+
+    def create_library(self, name: str) -> tuple:
+        """Create an empty user-side library folder. Returns (ok, message)."""
+        name = ''.join(c for c in (name or '') if c not in '<>:"/\\|?*').strip().strip('.')
+        if not name:
+            return False, "Please enter a valid library name."
+        if name == 'user' or name in self._NON_LIBRARY_DIRS:
+            return False, f"'{name}' is a reserved name."
+        try:
+            lib_dir = self.library_dir(name)
+        except ValueError as e:
+            return False, str(e)
+        if lib_dir.exists():
+            return False, f"Library '{name}' already exists."
+        try:
+            lib_dir.mkdir(parents=True)
+        except Exception as e:
+            return False, f"Failed to create library: {e}"
+        return True, name
+
+    def _rescue_stray_user_patterns(self):
+        """Copy user patterns that v1.17-and-earlier wrote into the install folder
+        (installer stash, or the live bundle) into the per-user tree. See
+        dollar_detective.pattern_rescue."""
+        from dollar_detective import pattern_rescue as pr
+        root = self.user_libraries_root()
+        if root == self.patterns_dir:
+            return
+        history = pr.load_shipped_history(self.patterns_dir)
+        kw = dict(bundle_patterns_dir=self.patterns_dir, user_root=root,
+                  user_flat_dir=self.user_patterns_dir, history=history)
+        reports = []
+        try:
+            # 1) The installer's stash of the previous install's bundle.
+            stash = Path(sys.executable).resolve().parent / "pattern_rescue"
+            if stash.is_dir():
+                stash_reports = [pr.rescue_from(d, **kw)
+                                 for d in sorted(stash.iterdir()) if d.is_dir()]
+                reports += stash_reports
+                if all(r.ok for r in stash_reports):
+                    pr.remove_source(stash)
+            # 2) Non-built-in folders still in the live bundle (no installer ran).
+            live = pr.rescue_from(self.patterns_dir, whole_libraries_only=True, **kw)
+            reports.append(live)
+            if live.ok:
+                for lib in live.libraries:
+                    pr.remove_source(self.patterns_dir / lib)
+        except Exception as e:
+            print(f"Pattern rescue failed: {e}")
+        for r in reports:
+            self._rescued_files += r.loose_lua
+            for err in r.errors:
+                print(f"Pattern rescue: {err}")
+            if r:
+                print(f"Pattern rescue: restored {len(r.files)} file(s)"
+                      + (f" ({', '.join(r.libraries)})" if r.libraries else ""))
+
+    def _restamp_rescued_catalogs(self):
+        """A pattern rescued out of 'core' carries a C-### SKU that can collide
+        with a real core pattern; give it the next free U-### instead."""
+        changed = False
+        for path in self._rescued_files:
+            info = next((i for i in self.lua_patterns.values()
+                         if Path(i.file_path) == Path(path)), None)
+            if not info or self._sku_prefix(info.catalog) != "C":
+                continue
+            try:
+                p = Path(path)
+                p.write_text(self.restamp_catalog_text(
+                    p.read_text(encoding="utf-8"), self.next_catalog_sku("U")),
+                    encoding="utf-8")
+                changed = True
+                self._load_lua_patterns()  # so the next SKU sees this one
+            except Exception as e:
+                print(f"Pattern rescue: could not renumber {path}: {e}")
+        self._rescued_files = []
+        if changed:
+            self.reload()
+
     def movable_pattern_libraries(self) -> list:
         """User-side libraries a pattern may be moved between: the flat 'user'
         folder plus imported/created add-on libraries. Never core or any shipped
@@ -309,7 +420,7 @@ class PatternEngineV3:
         if root and root.exists():
             for d in root.iterdir():
                 if (d.is_dir() and d.name not in self._NON_LIBRARY_DIRS
-                        and d.name not in self.SHIPPED_LIBRARIES):
+                        and d.name not in self.shipped_library_names()):
                     libs.add(d.name)
         return sorted(libs)
 
@@ -325,12 +436,12 @@ class PatternEngineV3:
             return False, f"Pattern '{name}' was not found."
 
         # Source must be a user-side library (never core or a shipped library).
-        if info.library in self.SHIPPED_LIBRARIES:
+        if info.library in self.shipped_library_names():
             return False, (f"'{name}' is in the built-in '{info.library}' library "
                            "and can't be moved.")
 
         # Destination must not be core or a shipped/built-in library.
-        if target_library == "core" or target_library in self.SHIPPED_LIBRARIES:
+        if target_library == "core" or target_library in self.shipped_library_names():
             return False, f"Patterns can't be moved into the built-in '{target_library}' library."
         if target_library in self._NON_LIBRARY_DIRS:
             return False, f"'{target_library}' is not a valid library name."
@@ -871,11 +982,13 @@ class PatternEngineV3:
         Returns:
             True if saved successfully
         """
-        # Determine the target directory based on library
-        if library == "user":
-            target_dir = self.user_patterns_dir
-        else:
-            target_dir = self.patterns_dir / library
+        # Determine the target directory based on library (always the writable
+        # per-user tree; never a built-in library in the install folder).
+        try:
+            target_dir = self.library_dir(library)
+        except ValueError as e:
+            print(f"Error saving pattern: {e}")
+            return False
 
         # Ensure directory exists
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -1097,10 +1210,11 @@ class PatternEngineV3:
             return result
 
         # Target directory (mirror save_user_pattern).
-        if library == "user":
-            target_dir = self.user_patterns_dir
-        else:
-            target_dir = self.patterns_dir / library
+        try:
+            target_dir = self.library_dir(library)
+        except ValueError as e:
+            result["error"] = str(e)
+            return result
         target_dir.mkdir(parents=True, exist_ok=True)
 
         base = name.lower().replace(' ', '_')
@@ -1240,13 +1354,31 @@ class PatternEngineV3:
 
         info = self.lua_patterns[name]
 
-        # Only allow deleting user patterns
-        if not str(info.file_path).startswith(str(self.user_patterns_dir)):
+        # Only patterns in a user-side library (the flat 'user' folder or a
+        # created/imported library) -- never a built-in one.
+        if not self.is_pattern_editable(name):
+            return False
+        try:
+            Path(info.file_path).resolve().relative_to(self.user_libraries_root().resolve())
+        except ValueError:
             return False
 
         try:
-            info.file_path.unlink()
+            fp = Path(info.file_path)
+            fp.unlink()
             del self.lua_patterns[name]
+            # Its sibling data file (a list pattern's CSV), unless another
+            # pattern still uses it.
+            if info.data_file and not info.data_file.replace('\\', '/').startswith('data/'):
+                data = fp.parent / Path(info.data_file).name
+                if data.exists() and not any(
+                        Path(o.file_path).parent == fp.parent and o.data_file
+                        and Path(o.data_file).name == data.name
+                        for o in self.lua_patterns.values()):
+                    try:
+                        data.unlink()
+                    except Exception:
+                        pass
             return True
         except Exception as e:
             print(f"Error deleting pattern: {e}")
@@ -1557,7 +1689,7 @@ class PatternEngineV3:
         """True if the pattern's .lua file can be edited in place (a user / add-on
         library), False for a read-only shipped/core pattern."""
         info = self.lua_patterns.get(name)
-        return bool(info) and info.library not in self.SHIPPED_LIBRARIES
+        return bool(info) and info.library not in self.shipped_library_names()
 
     def set_pattern_catalog_header(self, name: str, new_sku: str):
         """Rewrite an EDITABLE pattern's `Catalog:` header to new_sku (the
@@ -1568,7 +1700,7 @@ class PatternEngineV3:
         info = self.lua_patterns.get(name)
         if info is None:
             return False, f"Pattern '{name}' was not found."
-        if info.library in self.SHIPPED_LIBRARIES:
+        if info.library in self.shipped_library_names():
             return False, (f"'{name}' is a built-in pattern; its catalog number "
                            "can only be set as a per-user override.")
         new_sku = (new_sku or "").strip()
