@@ -309,6 +309,11 @@ class ProcessingPanel(QWidget):
             }
         """)
         self.archive_btn.clicked.connect(self.archive_requested.emit)
+        # Never narrower than its bold, padded label (it rendered "ile Stra"
+        # when the window was squeezed).
+        for _b in (self.stop_btn, self.archive_btn):
+            _b.ensurePolished()
+            _b.setMinimumWidth(max(_b.minimumWidth(), _b.sizeHint().width()))
         layout.addWidget(self.archive_btn)
 
         # Progress bar

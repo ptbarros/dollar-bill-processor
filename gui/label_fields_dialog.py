@@ -12,7 +12,7 @@ from dataclasses import replace
 from typing import List
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap, QFont
+from PySide6.QtGui import QPixmap, QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QCheckBox,
     QPushButton, QWidget, QScrollArea, QFrame, QDialogButtonBox, QFontDialog,
@@ -53,9 +53,11 @@ class _FieldRow(QFrame):
         name = QLabel(FIELD_LABELS.get(field.var, field.var))
         # Same width on every row (columns line up), wide enough for the longest
         # name, e.g. "Odds (out of 96M)" needed ~114px at 100%.
-        fm = name.fontMetrics()
-        name.setFixedWidth(max(90, max(fm.horizontalAdvance(t) for t in FIELD_LABELS.values()) + 12))
         name.setStyleSheet("font-weight: bold;")
+        bold = QFont(name.font())
+        bold.setBold(True)  # measure as drawn (the stylesheet makes it bold)
+        fm = QFontMetrics(bold)
+        name.setFixedWidth(max(90, max(fm.horizontalAdvance(t) for t in FIELD_LABELS.values()) + 12))
         top.addWidget(name)
 
         top.addWidget(QLabel("caption:"))
