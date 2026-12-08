@@ -8,9 +8,9 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLineEdit,
     QProgressBar, QLabel, QFileDialog, QFrame, QComboBox, QMessageBox,
-    QCheckBox, QButtonGroup, QSizePolicy, QStyle
+    QCheckBox, QButtonGroup, QSizePolicy, QStyle, QGridLayout
 )
-from PySide6.QtCore import Qt, Signal, Slot, QEvent
+from PySide6.QtCore import Qt, Signal, Slot, QEvent, QSize
 
 # Add parent for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -39,7 +39,17 @@ class ProcessingPanel(QWidget):
 
     def _setup_ui(self):
         """Setup the UI layout."""
-        layout = QHBoxLayout(self)
+        # Two groups -- mode + folders (left) and the action buttons (right) --
+        # side by side, or the actions on a second row when the window is too
+        # narrow for both (150% scaling, 1366x768). See _place_groups().
+        self._grid = QGridLayout(self)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        self._grid.setHorizontalSpacing(8)
+        self._grid.setVerticalSpacing(4)
+        self._left_group = QWidget()
+        self._right_group = QWidget()
+        self._wrapped = None
+        layout = QHBoxLayout(self._left_group)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
 
@@ -155,11 +165,18 @@ class ProcessingPanel(QWidget):
         # Profile, Stop, Archive, progress) to the right edge in BOTH modes. A small
         # fixed buffer after the divider keeps a clear gap between the two sides
         # instead of the fields butting right up against the controls.
+        # From here on: the right (actions) group.
+        layout = QHBoxLayout(self._right_group)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
         separator = QFrame()
         separator.setFrameShape(QFrame.VLine)
         separator.setFrameShadow(QFrame.Sunken)
         layout.addWidget(separator)
-        layout.addSpacing(16)
+        self._divider = separator
+        self._divider_gap = QWidget()
+        self._divider_gap.setFixedWidth(16)  # was addSpacing(16); a widget so it can hide when wrapped
+        layout.addWidget(self._divider_gap)
 
         # Process/Stop buttons
         self.process_btn = QPushButton("Process")
@@ -320,11 +337,54 @@ class ProcessingPanel(QWidget):
         self.progress_bar.setValue(0)
         layout.addWidget(self.progress_bar)
 
+        self._place_groups(False)
+
         # Apply the saved mode (show/hide the right widgets) without persisting.
         try:
             self.set_mode(get_settings().ui.panel_mode, persist=False)
         except Exception:
             self.set_mode("manual", persist=False)
+
+    # ---- Wrapping: actions move to a second row when narrow ------------------
+
+    def _one_row_min_width(self) -> int:
+        return (self._left_group.minimumSizeHint().width()
+                + self._right_group.minimumSizeHint().width()
+                + self._grid.horizontalSpacing())
+
+    def _place_groups(self, wrapped: bool):
+        if wrapped == self._wrapped:
+            return
+        self._wrapped = wrapped
+        self._grid.removeWidget(self._left_group)
+        self._grid.removeWidget(self._right_group)
+        self._grid.setColumnStretch(0, 0)
+        self._grid.setColumnStretch(1, 0)
+        if wrapped:
+            # Row 1: mode + folders across the full width; row 2: actions,
+            # right-aligned. The divider line has nothing to divide there.
+            self._grid.addWidget(self._left_group, 0, 0)
+            self._grid.addWidget(self._right_group, 1, 0, Qt.AlignRight)
+            self._grid.setColumnStretch(0, 1)
+        else:
+            self._grid.addWidget(self._left_group, 0, 0)
+            self._grid.addWidget(self._right_group, 0, 1)
+            self._grid.setColumnStretch(0, 1)
+        self._divider.setVisible(not wrapped)
+        self._divider_gap.setVisible(not wrapped)
+        self.updateGeometry()
+
+    def minimumSizeHint(self) -> QSize:
+        # Narrow enough to wrap: the wider of the two groups, not their sum, so
+        # the main window can shrink below the one-row width.
+        base = super().minimumSizeHint()
+        w = max(self._left_group.minimumSizeHint().width(),
+                self._right_group.minimumSizeHint().width())
+        return QSize(w, base.height())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._place_groups(event.size().width() < self._one_row_min_width())
 
     # ---- Mode (Manual processing vs Scan straps) ----------------------------
 
@@ -361,6 +421,10 @@ class ProcessingPanel(QWidget):
         lay = self.layout()
         if lay is not None:
             lay.invalidate()
+        # The groups' widths changed with the visible widgets: re-decide the wrap
+        # (no resize event fires if the window width stays the same).
+        if self.isVisible():
+            self._place_groups(self.width() < self._one_row_min_width())
         self.updateGeometry()
         if persist:
             try:
