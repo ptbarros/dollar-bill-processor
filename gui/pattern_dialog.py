@@ -3942,6 +3942,33 @@ class CustomPatternDialog(QDialog):
             self._validate_btn.setVisible(key in ('lua', 'ai', 'list'))
         self._test_return_index = idx
         self.outer_stack.setCurrentIndex(1)
+        self._grow_to_fit_page()
+
+    def _grow_to_fit_page(self):
+        """If the editor page needs more height than the window has, grow the
+        window -- only as far as the work area allows -- so the page doesn't get
+        an outer scrollbar on top of its own text box's (e.g. Describe It (AI)
+        at the default 800px). On a short screen the body still scrolls."""
+        if not self.isVisible():
+            return
+        try:
+            from PySide6.QtWidgets import QApplication
+            self._body_scroll.widget().adjustSize()
+            need = (self._body_scroll.widget().minimumSizeHint().height()
+                    - self._body_scroll.viewport().height())
+            if need <= 0:
+                return
+            ag = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+            frame_h = self.frameGeometry().height() - self.height()
+            room = ag.y() + ag.height() - self.frameGeometry().bottom() - 1
+            extra = min(need + 4, max(0, (ag.height() - frame_h) - self.height()))
+            if extra <= 0:
+                return
+            self.resize(self.width(), self.height() + extra)
+            if extra > room:  # keep the bottom (OK/Cancel) on screen
+                self.move(self.x(), max(ag.y(), self.y() - (extra - room)))
+        except Exception:
+            pass
 
     def _back_to_chooser(self):
         self.test_toggle_btn.setChecked(False)
