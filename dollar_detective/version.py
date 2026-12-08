@@ -13,7 +13,7 @@ no .git folder, so they simply show the plain version.
 import subprocess
 from pathlib import Path
 
-__version__ = "1.17.0"
+__version__ = "1.18.0"
 
 
 def _git_short_hash():
