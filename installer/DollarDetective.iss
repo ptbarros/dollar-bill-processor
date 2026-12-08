@@ -69,3 +69,39 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; Leftover stash from an update whose rescue never ran (see [Code]).
+Type: filesandordirs; Name: "{app}\pattern_rescue"
+
+[Code]
+(* Before [InstallDelete] wipes the old bundled patterns, move them aside so the
+  app can rescue USER patterns that v1.17.0 and earlier wrongly saved into the
+  install folder (New Library..., or saving into a library/"core").
+  The app (dollar_detective/pattern_rescue.py) copies the user's patterns from
+  {app}\pattern_rescue\<n> into the per-user data dir on its next launch, then
+  deletes the stash. An existing, not-yet-processed stash is kept, never
+  overwritten: newer versions no longer write into the bundle, so the first
+  stash is the one that matters. *)
+procedure StashOldPatterns(const Src, Slot: String);
+var
+  Dest: String;
+begin
+  if not DirExists(Src) then
+    Exit;
+  Dest := ExpandConstant('{app}\pattern_rescue\') + Slot;
+  if DirExists(Dest) then
+    Exit;
+  ForceDirectories(ExpandConstant('{app}\pattern_rescue'));
+  if not RenameFile(Src, Dest) then
+    Log('Could not stash ' + Src + ' for pattern rescue');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+  begin
+    StashOldPatterns(ExpandConstant('{app}\_internal\patterns'), '1');
+    StashOldPatterns(ExpandConstant('{app}\patterns'), '2');
+  end;
+end;

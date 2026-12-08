@@ -863,6 +863,15 @@ class PatternDialog(QDialog):
             'user': QColor("#4CAF50"),   # Green
         }
 
+        # Show the user's own libraries even while empty, so one just made with
+        # New Library… is visible (the flat 'user' folder only when it has some).
+        try:
+            for lib in self.engine.movable_pattern_libraries():
+                if lib != 'user':
+                    libraries.setdefault(lib, [])
+        except Exception:
+            pass
+
         # Sort libraries: core first, then alphabetically
         sorted_libs = sorted(libraries.keys(), key=lambda x: (x != 'core', x))
 
@@ -2217,7 +2226,8 @@ class PatternDialog(QDialog):
                 self,
                 "Delete Failed",
                 f"Could not delete pattern '{pattern_name}'.\n"
-                "It may be a core pattern or the file may be protected."
+                "Built-in patterns can't be deleted (disable them instead), "
+                "or the file may be in use or protected."
             )
 
     def _ask_claude_about_pattern(self):
@@ -2885,18 +2895,14 @@ class PatternDialog(QDialog):
         super().closeEvent(event)
 
     def _discover_libraries(self) -> list:
-        """Discover all pattern library names (directories under patterns/)."""
-        libraries = []
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
-
-        if not patterns_dir.exists():
-            return libraries
-
-        for subdir in patterns_dir.iterdir():
-            if subdir.is_dir() and subdir.name not in ('lib', 'data', '__pycache__'):
-                libraries.append(subdir.name)
-
-        return sorted(libraries, key=lambda x: (x != 'core', x))
+        """Libraries a pattern can be SAVED into: the flat 'user' folder first,
+        then created/imported add-on libraries. Never core or another built-in
+        library -- those live in the install folder, which updates wipe."""
+        try:
+            libs = self.engine.movable_pattern_libraries()
+        except Exception:
+            libs = ['user']
+        return sorted(set(libs) | {'user'}, key=lambda x: (x != 'user', x.lower()))
 
     def _create_new_library(self):
         """Create a new pattern library folder."""
@@ -2909,41 +2915,31 @@ class PatternDialog(QDialog):
         if not ok or not name:
             return
 
-        # Light sanitization - just remove characters that are problematic for file systems
-        name = name.strip()
-        name = ''.join(c for c in name if c not in '<>:"/\\|?*')
-
-        if not name:
-            QMessageBox.warning(self, "Invalid Name", "Please enter a valid library name.")
+        # Created in the writable per-user patterns tree (never the install
+        # folder, which updates wipe).
+        ok, msg = self.engine.create_library(name)
+        if not ok:
+            QMessageBox.warning(self, "New Library", msg)
             return
-
-        # Check if already exists
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
-        lib_dir = patterns_dir / name
-
-        if lib_dir.exists():
-            QMessageBox.warning(self, "Already Exists", f"Library '{name}' already exists.")
-            return
-
-        # Create the directory
-        try:
-            lib_dir.mkdir(parents=True, exist_ok=True)
-            # Create a .gitkeep to ensure the folder is tracked
-            (lib_dir / '.gitkeep').touch()
-            QMessageBox.information(
-                self, "Library Created",
-                f"Library '{name}' created at:\n{lib_dir}\n\n"
-                "Add .lua pattern files to this folder, then reload patterns."
-            )
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to create library: {e}")
+        self._load_patterns()  # show the new (empty) library right away
+        QMessageBox.information(
+            self, "Library Created",
+            f"Library '{msg}' created at:\n{self.engine.library_dir(msg)}\n\n"
+            "Pick it in the Library list when you save a new pattern, or use "
+            "Move to Library… on an existing one."
+        )
 
     def _open_patterns_folder(self):
         """Open the patterns directory in the system file explorer."""
         import subprocess
         import sys
 
-        patterns_dir = Path(__file__).parent.parent / 'patterns'
+        # The user's own (writable) patterns folder; the built-ins are read-only.
+        patterns_dir = self.engine.user_libraries_root()
+        try:
+            patterns_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            pass
 
         if sys.platform == 'win32':
             subprocess.Popen(['explorer', str(patterns_dir)])
@@ -3148,7 +3144,7 @@ Logs appear in batch test results and "Copy for AI Debug" output.
             return True
 
         if source == 'lua' and HAS_V3_ENGINE:
-            self.engine.save_user_pattern(
+            saved = self.engine.save_user_pattern(
                 name,
                 defn.get('script', ''),
                 defn.get('description', ''),
@@ -3159,6 +3155,12 @@ Logs appear in batch test results and "Copy for AI Debug" output.
                 aka=defn.get('aka'),
                 catalog=dialog.get_catalog(),   # '' = auto-assign next free SKU
             )
+            if not saved:
+                QMessageBox.warning(
+                    self, "Could Not Save Pattern",
+                    f"Could not save '{name}' to the '{library}' library.\n"
+                    "Built-in libraries are read-only; pick your own library.")
+                return False
         else:
             # Legacy YAML rule pattern.
             self.engine.add_custom_pattern(name, defn)
@@ -3743,6 +3745,8 @@ class CustomPatternDialog(QDialog):
         self.library_combo = QComboBox()
         self.library_combo.addItems(self._libraries)
         _li = self.library_combo.findText(self._initial_library)
+        if _li < 0:  # never fall back to the first entry blindly
+            _li = self.library_combo.findText('user')
         if _li >= 0:
             self.library_combo.setCurrentIndex(_li)
         header_layout.addRow("Library:", self.library_combo)
