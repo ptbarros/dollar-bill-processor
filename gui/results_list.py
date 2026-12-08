@@ -258,6 +258,7 @@ class ResultsList(QWidget):
         self.search_edit = QLineEdit()
         self.search_edit.setPlaceholderText("Search serial...")
         self.search_edit.textChanged.connect(self._apply_filters)
+        self.search_edit.setMinimumWidth(110)
         filter_layout.addWidget(self.search_edit, 1)
 
         # Pattern filter dropdown
@@ -277,6 +278,11 @@ class ResultsList(QWidget):
         self.status_filter.addItem("Not Yet Viewed", "unviewed")
         self.status_filter.currentIndexChanged.connect(self._apply_filters)
         filter_layout.addWidget(self.status_filter)
+        layout.addLayout(filter_layout)
+
+        # Action buttons on their own row, so the search box isn't squeezed down
+        # to "Se..." in a narrow results pane.
+        filter_layout = QHBoxLayout()
 
         # Serial Lookup button -- type any serial and see the patterns it matches
         self.serial_lookup_btn = QPushButton("Serial Lookup")
@@ -296,6 +302,7 @@ class ResultsList(QWidget):
         self.save_csv_btn.clicked.connect(self._save_csv)
         self.save_csv_btn.setEnabled(False)  # Disabled until an archived batch is selected
         filter_layout.addWidget(self.save_csv_btn)
+        filter_layout.addStretch()
 
         layout.addLayout(filter_layout)
 
