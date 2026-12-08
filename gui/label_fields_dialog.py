@@ -57,7 +57,9 @@ class _FieldRow(QFrame):
         bold = QFont(name.font())
         bold.setBold(True)  # measure as drawn (the stylesheet makes it bold)
         fm = QFontMetrics(bold)
-        name.setFixedWidth(max(90, max(fm.horizontalAdvance(t) for t in FIELD_LABELS.values()) + 12))
+        # boundingRect = the drawn extent (advance can be ~1px short of the last
+        # glyph); +16 covers the label's margins.
+        name.setFixedWidth(max(90, max(fm.boundingRect(t).width() for t in FIELD_LABELS.values()) + 16))
         top.addWidget(name)
 
         top.addWidget(QLabel("caption:"))
