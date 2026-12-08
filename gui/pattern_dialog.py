@@ -29,6 +29,7 @@ from dollar_detective.settings_manager import get_settings
 
 # Import pattern recipes for wizard
 from gui.pattern_recipes import get_all_recipes, ParameterDef
+from gui.screen_fit import fit_to_screen, scrollable
 
 # Import AI pattern generator
 from gui.ai_pattern_generator import AIPatternGenerator
@@ -237,7 +238,7 @@ class PatternDialog(QDialog):
         self._exact_thread = None          # background exact-odds sweep (one at a time)
 
         self.setWindowTitle("Pattern Manager")
-        self.setMinimumSize(900, 600)
+        self.setMinimumSize(600, 400)  # layout sets the real floor (~800 wide); 600 tall blocked 1366x768 at 125%+
         self._setup_ui()
         self._load_patterns()
         self._restore_window_geometry()
@@ -570,9 +571,10 @@ class PatternDialog(QDialog):
         self.lua_script_layout = QHBoxLayout()
         # Badge kept as an (empty) placeholder so the surrounding show/hide wiring
         # stays valid; the "[Lua]" text is gone since every pattern is Lua now.
-        self.lua_script_label = QLabel("")
-        self.lua_script_label.setStyleSheet("color: #9C27B0; font-weight: bold;")
-        self.lua_script_layout.addWidget(self.lua_script_label)
+        # Not in the layout (it's always empty; as a row item its spacing indented
+        # the first button). Parented + zero-size so show()/hide() stay harmless.
+        self.lua_script_label = QLabel("", details_group)
+        self.lua_script_label.setFixedSize(0, 0)
         self.view_script_btn = QPushButton("View Script")
         self.view_script_btn.setToolTip("View the Lua source code (can be copied as a template)")
         self.view_script_btn.clicked.connect(self._view_lua_script)
@@ -593,22 +595,28 @@ class PatternDialog(QDialog):
         self.ask_ai_btn.clicked.connect(self._ask_claude_about_pattern)
         self.lua_script_layout.addWidget(self.ask_ai_btn)
 
+        # Second actions row: library management. Five buttons in one row needed
+        # ~575px and forced the details column (and the dialog) wide.
+        self.lua_script_layout.addStretch()
+        details_layout.addLayout(self.lua_script_layout)
+        self.lua_manage_layout = QHBoxLayout()
+
         self.move_pattern_btn = QPushButton("Move to Library…")
         self.move_pattern_btn.setToolTip(
             "Move this user pattern into another library (never into core or a "
             "built-in library)")
         self.move_pattern_btn.clicked.connect(self._move_pattern_to_library)
-        self.lua_script_layout.addWidget(self.move_pattern_btn)
+        self.lua_manage_layout.addWidget(self.move_pattern_btn)
 
         self.delete_pattern_btn = QPushButton("Delete")
         self.delete_pattern_btn.setToolTip("Delete this user pattern")
         self.delete_pattern_btn.setStyleSheet("QPushButton { color: #d32f2f; }")
         self.delete_pattern_btn.clicked.connect(self._delete_user_pattern)
-        self.lua_script_layout.addWidget(self.delete_pattern_btn)
+        self.lua_manage_layout.addWidget(self.delete_pattern_btn)
 
-        # End the pattern-actions row and let its buttons left-align.
-        self.lua_script_layout.addStretch()
-        details_layout.addLayout(self.lua_script_layout)
+        # End the pattern-actions rows and let their buttons left-align.
+        self.lua_manage_layout.addStretch()
+        details_layout.addLayout(self.lua_manage_layout)
 
         # Second row: the serial test area on its own line, so the actions row
         # above can't clip when several buttons show, and the input has room to
@@ -690,7 +698,16 @@ class PatternDialog(QDialog):
 
         right_layout.addStretch()
 
-        splitter.addWidget(right_panel)
+        # Scrolls when short/narrow (150%, 1366x768) instead of overlapping or
+        # forcing the dialog wide (its content alone needed ~1070px total).
+        _details_scroll = scrollable(right_panel)
+        # Content wraps/scales to fit now, so no sideways scrolling: the column is
+        # never narrower than its content's minimum.
+        _details_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        # (~350px of content with every action button showing + the scrollbar;
+        # measured with a pattern selected -- at build time the buttons are hidden.)
+        _details_scroll.setMinimumWidth(380)
+        splitter.addWidget(_details_scroll)
 
         # Set splitter sizes
         splitter.setSizes([400, 400])
@@ -760,6 +777,15 @@ class PatternDialog(QDialog):
         else:
             # Default size - wide enough to show all columns
             self.resize(1100, 700)
+
+    def showEvent(self, event):
+        # The default 1100x700 (or a size saved on a bigger screen) can put the
+        # OK/Cancel row under the taskbar at 150% or on 1366x768.
+        super().showEvent(event)
+        if not getattr(self, '_fitted', False):
+            self._fitted = True
+            restored = bool(self.settings.get_custom_value('pattern_manager_geometry', None))
+            fit_to_screen(self, center=not restored)
 
     def _save_window_geometry(self):
         """Save window size and position to settings."""
@@ -3303,7 +3329,9 @@ class DigitPreviewWidget(QWidget):
         # nested arcs (radar mirror pairs, ~43px), so every pattern's digit row
         # sits at the same height whether it has arcs or not.
         self.setMinimumHeight(150)
-        self.setMinimumWidth(550)
+        # Draws at full size from ~580px wide and scales down below that (see
+        # paintEvent), so a narrow Pattern Manager doesn't clip the tiles.
+        self.setMinimumWidth(300)
 
     def set_palette_override(self, palette_bgr):
         """Preview a hypothetical palette ({name: BGR}) without touching globals."""
@@ -3358,13 +3386,20 @@ class DigitPreviewWidget(QWidget):
         spacing = 9
         num_chars = 10  # prefix + 8 digits + suffix
         total_width = num_chars * box_width + (num_chars - 1) * spacing
-        start_x = (self.width() - total_width) // 2
+        # Narrower than the full-size row (+ margin)? Draw everything scaled down
+        # uniformly; view_w/view_h are the widget size in drawing units.
+        scale = min(1.0, self.width() / float(total_width + 20))
+        if scale < 1.0:
+            painter.scale(scale, scale)
+        view_w = self.width() / scale
+        view_h = self.height() / scale
+        start_x = int(view_w - total_width) // 2
         # Vertical placement. Center the boxes in the available height, then only
         # push them down if connector arcs need MORE headroom than centering already
         # gives (deeply-nested arcs lift higher). A fixed headroom made every arc'd
         # pattern sit low even when its one shallow arc fit fine above a centered
         # row. No arcs -> just centered.
-        centered_y = max(10, (self.height() - box_height) // 2)
+        centered_y = max(10, int(view_h - box_height) // 2)
         if self.connectors:
             spans_tmp = []
             for c in self.connectors:

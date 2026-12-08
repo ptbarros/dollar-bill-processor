@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import label_render
+from .screen_fit import fit_to_screen
 from .label_render import (LabelData, LabelTemplate, render_image,
                            VARIANTS, VARIANT_LABELS, VARIANT_INTERNAL)
 
@@ -227,6 +228,13 @@ class LabelPreviewDialog(QDialog):
         self._rows: List[_LabelRow] = []
         self._build_ui(source_desc)
         self._update_summary()
+
+    def showEvent(self, event):
+        # 660x800 doesn't fit at 150% / 1366x768: keep the Save/Close row on screen.
+        super().showEvent(event)
+        if not getattr(self, "_fitted", False):
+            self._fitted = True
+            fit_to_screen(self)
 
     def _build_ui(self, source_desc: str):
         layout = QVBoxLayout(self)
