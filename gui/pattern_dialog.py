@@ -3986,6 +3986,7 @@ class CustomPatternDialog(QDialog):
         else:
             self.tab_widget.setCurrentIndex(self._test_return_index)
             self.test_toggle_btn.setText("Test / Preview")
+        self._grow_to_fit_page()  # the Test page is taller than most editors
 
     def _pick_existing_pattern(self):
         """'Start from an existing pattern' -> pick one, clone into the Lua editor."""
