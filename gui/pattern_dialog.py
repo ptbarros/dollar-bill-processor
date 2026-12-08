@@ -29,6 +29,7 @@ from dollar_detective.settings_manager import get_settings
 
 # Import pattern recipes for wizard
 from gui.pattern_recipes import get_all_recipes, ParameterDef
+from gui.screen_fit import fit_to_screen
 
 # Import AI pattern generator
 from gui.ai_pattern_generator import AIPatternGenerator
@@ -760,6 +761,15 @@ class PatternDialog(QDialog):
         else:
             # Default size - wide enough to show all columns
             self.resize(1100, 700)
+
+    def showEvent(self, event):
+        # The default 1100x700 (or a size saved on a bigger screen) can put the
+        # OK/Cancel row under the taskbar at 150% or on 1366x768.
+        super().showEvent(event)
+        if not getattr(self, '_fitted', False):
+            self._fitted = True
+            restored = bool(self.settings.get_custom_value('pattern_manager_geometry', None))
+            fit_to_screen(self, center=not restored)
 
     def _save_window_geometry(self):
         """Save window size and position to settings."""

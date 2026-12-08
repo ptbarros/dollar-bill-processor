@@ -28,6 +28,7 @@ class ClickableInfoLabel(QLabel):
 # Add parent for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from dollar_detective.settings_manager import SettingsManager
+from gui.screen_fit import scrollable, fit_to_screen
 
 
 class SettingsDialog(QDialog):
@@ -44,6 +45,20 @@ class SettingsDialog(QDialog):
         self._load_settings()
         if initial_tab:
             self.select_tab(initial_tab)
+
+    def showEvent(self, event):
+        # Tabs scroll, so the dialog can always shrink to the work area (1366x768,
+        # 150% scaling) with OK/Cancel visible.
+        super().showEvent(event)
+        if not getattr(self, "_fitted", False):
+            self._fitted = True
+            # Big enough for the tallest tab when the screen allows (a scroll
+            # area's own size hint is small, which would scroll needlessly).
+            pages = [self.tabs.widget(i).widget() for i in range(self.tabs.count())]
+            chrome_h = self.sizeHint().height() - self.tabs.currentWidget().sizeHint().height()
+            want_w = max([self.minimumWidth()] + [p.sizeHint().width() + 40 for p in pages])
+            want_h = max(p.sizeHint().height() for p in pages) + chrome_h + 8
+            fit_to_screen(self, want_w, want_h)
 
     def select_tab(self, name: str):
         """Make the tab whose label matches `name` (case-insensitive) current."""
@@ -104,32 +119,32 @@ class SettingsDialog(QDialog):
         # Processing tab
         processing_tab = QWidget()
         self._setup_processing_tab(processing_tab)
-        tabs.addTab(processing_tab, "Processing")
+        tabs.addTab(scrollable(processing_tab), "Processing")
 
         # UI tab
         ui_tab = QWidget()
         self._setup_ui_tab(ui_tab)
-        tabs.addTab(ui_tab, "Interface")
+        tabs.addTab(scrollable(ui_tab), "Interface")
 
         # Export tab
         export_tab = QWidget()
         self._setup_export_tab(export_tab)
-        tabs.addTab(export_tab, "Export")
+        tabs.addTab(scrollable(export_tab), "Export")
 
         # Folders tab
         folders_tab = QWidget()
         self._setup_folders_tab(folders_tab)
-        tabs.addTab(folders_tab, "Folders")
+        tabs.addTab(scrollable(folders_tab), "Folders")
 
         # Scanner tab
         scanner_tab = QWidget()
         self._setup_scanner_tab(scanner_tab)
-        tabs.addTab(scanner_tab, "Scanner")
+        tabs.addTab(scrollable(scanner_tab), "Scanner")
 
         # AI tab
         ai_tab = QWidget()
         self._setup_ai_tab(ai_tab)
-        tabs.addTab(ai_tab, "AI")
+        tabs.addTab(scrollable(ai_tab), "AI")
 
         layout.addWidget(tabs)
 
@@ -427,6 +442,7 @@ class SettingsDialog(QDialog):
             "finished straps are filed into a 'Straps' subfolder. "
             "Blank = a 'DollarDetective' folder in your home folder.")
         self.data_folder_hint.setStyleSheet("color: gray; font-size: 11px;")
+        self.data_folder_hint.setWordWrap(True)
         dirs_layout.addRow("", self.data_folder_hint)
         # Soft OneDrive note updates live as the field changes.
         self.data_folder_edit.textChanged.connect(self._update_data_folder_hint)
