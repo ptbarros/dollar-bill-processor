@@ -29,7 +29,7 @@ from dollar_detective.settings_manager import get_settings
 
 # Import pattern recipes for wizard
 from gui.pattern_recipes import get_all_recipes, ParameterDef
-from gui.screen_fit import fit_to_screen
+from gui.screen_fit import fit_to_screen, scrollable
 
 # Import AI pattern generator
 from gui.ai_pattern_generator import AIPatternGenerator
@@ -691,7 +691,7 @@ class PatternDialog(QDialog):
 
         right_layout.addStretch()
 
-        splitter.addWidget(right_panel)
+        splitter.addWidget(scrollable(right_panel))  # scrolls when short (150% / 1366x768) instead of overlapping
 
         # Set splitter sizes
         splitter.setSizes([400, 400])
