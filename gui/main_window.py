@@ -411,7 +411,7 @@ class MainWindow(QMainWindow):
         find_crop_action.triggered.connect(lambda: self._open_find_crop())
         tools_menu.addAction(find_crop_action)
 
-        star_runs_action = QAction("Star &Note Runs...", self)
+        star_runs_action = QAction("Star &Note Runs (preview)...", self)
         star_runs_action.setToolTip("Reference chart of star-note runs by series and district "
                                     "(run sizes, print dates, DC/FW, Sheets/Regular)")
         star_runs_action.triggered.connect(lambda: self._open_star_runs())

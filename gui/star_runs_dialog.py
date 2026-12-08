@@ -36,7 +36,7 @@ def _source(run) -> str:
 class StarRunsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Star Note Runs")
+        self.setWindowTitle("Star Note Runs (preview)")
         self._highlight_numbers = set()
         layout = QVBoxLayout(self)
 
