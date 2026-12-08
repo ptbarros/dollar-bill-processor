@@ -863,6 +863,15 @@ class PatternDialog(QDialog):
             'user': QColor("#4CAF50"),   # Green
         }
 
+        # Show the user's own libraries even while empty, so one just made with
+        # New Library… is visible (the flat 'user' folder only when it has some).
+        try:
+            for lib in self.engine.movable_pattern_libraries():
+                if lib != 'user':
+                    libraries.setdefault(lib, [])
+        except Exception:
+            pass
+
         # Sort libraries: core first, then alphabetically
         sorted_libs = sorted(libraries.keys(), key=lambda x: (x != 'core', x))
 
@@ -2912,12 +2921,12 @@ class PatternDialog(QDialog):
         if not ok:
             QMessageBox.warning(self, "New Library", msg)
             return
+        self._load_patterns()  # show the new (empty) library right away
         QMessageBox.information(
             self, "Library Created",
-            f"Library '{msg}' created.\n\n"
+            f"Library '{msg}' created at:\n{self.engine.library_dir(msg)}\n\n"
             "Pick it in the Library list when you save a new pattern, or use "
-            "Move to Library… on an existing one. It shows in the pattern list "
-            "once it has a pattern in it."
+            "Move to Library… on an existing one."
         )
 
     def _open_patterns_folder(self):
