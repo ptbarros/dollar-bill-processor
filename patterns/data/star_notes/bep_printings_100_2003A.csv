@@ -1,0 +1,8 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+100,2003A,B,F,Mar 06,DC,1,160000,160000,False,SHEET,bosrfrnp-march06.pdf
+100,2003A,B,F,Apr 06,DC,3200001,4480000,1280000,False,PACK,bosrfrnp-april06.pdf
+100,2003A,B,F,Apr 07,DC,6400001,6720000,320000,False,SHEET,bosrfrnp-apr2007.pdf
+100,2003A,G,F,Jul 06,DC,1,1920000,1920000,False,PACK,bosrfrnp-july06.pdf
+100,2003A,H,F,Oct 06,DC,1,320000,320000,False,SHEET,bosrfrnp-oct2006.pdf
+100,2003A,H,F,Nov 06,DC,3200001,4480000,1280000,False,PACK,bosrfrnp-nov2006.pdf
+100,2003A,L,F,Nov 05,DC,1,1280000,1280000,False,PACK,bosrfrnp-nov05.pdf

@@ -1,0 +1,17 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+1,2006,B,,Dec 07,DC,1,3200000,3200000,False,PACK,bosrfrnp-dec2007.pdf
+1,2006,B,,Mar 08,DC,3200001,6400000,3200000,False,PACK,bosrfrnp-mar2008.pdf
+1,2006,B,,Oct 08,DC,6400001,7040000,640000,False,SHEET,bosrfrnp-oct2008.pdf
+1,2006,B,,Apr 09,DC,9600001,10240000,640000,False,PACK,bosrfrnp-apr2009.pdf
+1,2006,D,,Aug 09,FW,1,640000,640000,False,SHEET,bosrfrnp-aug2009.pdf
+1,2006,F,,Jun 08,FW,1,640000,640000,False,SHEET,bosrfrnp-jun2008.pdf
+1,2006,F,,Sep 08,DC,3200001,6400000,3200000,False,PACK,bosrfrnp-sep2008.pdf
+1,2006,F,,Jun 09,FW,6400001,7040000,640000,False,PACK,bosrfrnp-jun09.pdf
+1,2006,G,,Apr 08,FW,1,3200000,3200000,False,PACK,bosrfrnp-apr2008.pdf
+1,2006,G,,Dec 09,FW,3200001,6912000,3712000,False,PACK,mpr-december2009.pdf
+1,2006,J,,Feb 09,FW,1,3200000,3200000,False,PACK,bosrfrnp-feb2009.pdf
+1,2006,J,,Mar 09,FW,3200001,3840000,640000,False,SHEET,bosrfrnp-mar2009.pdf
+1,2006,K,,Jan 10,FW,1,3200000,3200000,False,PACK,mpr-january2010.pdf
+1,2006,L,,Sep 07,FW,1,640000,640000,False,SHEET,bosrfrnp-sep2007.pdf
+1,2006,L,,Nov 07,FW,3200001,6400000,3200000,False,PACK,bosrfrnp-nov2007.pdf
+1,2006,L,,Nov 10,FW,6400001,12160000,5760000,False,PACK,mpr-novemberfy2011.pdf

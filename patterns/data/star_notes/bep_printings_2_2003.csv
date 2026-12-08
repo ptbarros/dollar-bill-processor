@@ -1,0 +1,14 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+2,2003,A,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,B,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,C,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,D,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,E,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,F,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,G,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,H,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,I,,Aug 03,FW,1,3200000,3200000,False,PACK,bosrfrnp-aug03.pdf
+2,2003,I,,Sep 03,FW,3200001,3840000,640000,False,SHEET,bosrfrnp-sept03.pdf
+2,2003,J,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,K,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf
+2,2003,L,,Feb 04,DC,1,8000,8000,False,PACK,bosrfrnp-feb04.pdf

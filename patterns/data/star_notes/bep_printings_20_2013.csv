@@ -1,0 +1,14 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+20,2013,A,M,Jan 16,DC,1,3200000,3200000,False,PACK,mpr-january-fy2016.pdf
+20,2013,A,M,Oct 16,DC,3200001,6400000,3200000,False,PACK,mpr-octfy2017.pdf
+20,2013,B,M,Oct 15,DC,1,320000,320000,False,SHEET,mpr-octoberfy2016.pdf
+20,2013,E,M,May 15,DC,1,3200000,3200000,False,PACK,mpr-mayfy2015.pdf
+20,2013,F,M,Mar 16,DC,1,320000,320000,False,SHEET,mpr-marchfy2016_0.pdf
+20,2013,F,M,Jun 17,DC,6400001,6720000,320000,False,SHEET,mpr-junefy2017.pdf
+20,2013,G,M,Mar 14,FW,1,640000,640000,False,SHEET,mpr-marchfy2014_0.pdf
+20,2013,G,M,Apr 14,FW,3200001,6400000,3200000,False,PACK,mpr-aprilfy2014.pdf
+20,2013,G,M,May 15,DC,6400001,6720000,320000,False,,mpr-mayfy2015.pdf
+20,2013,G,M,Aug 16,DC,9600001,9920000,320000,False,SHEET,mpr-augustfy2016.pdf
+20,2013,L,M,Jul 14,DC,1,640000,640000,False,SHEET,mpr-julyfy2014_0.pdf
+20,2013,L,M,Oct 15,FW,3200001,6400000,3200000,False,PACK,mpr-octoberfy2016.pdf
+20,2013,L,M,Nov 16,FW,6400001,7040000,640000,False,SHEET,mpr-novemberfy2017_0.pdf

@@ -1,0 +1,6 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+50,2021,B,Q,Oct 24,FW,1,320000,320000,False,SHEET,10-Oct_CY24_End_of_the_Month_Report_11.6.24.pdf
+50,2021,B,Q,Oct 24,FW,3200001,3840000,640000,False,PACK,10-Oct_CY24_End_of_the_Month_Report_11.6.24.pdf
+50,2021,B,Q,Nov 25,FW,6400001,6720000,320000,False,SHEET,November_2025_Monthly_Production_Report.pdf
+50,2021,B,Q,Nov 25,FW,9600001,11648000,2048000,False,PACK,November_2025_Monthly_Production_Report.pdf
+50,2021,E,Q,Nov 24,FW,1,640000,640000,False,PACK,11-Nov_CY24_End_of_the_Month_Report_12.12.24.pdf

@@ -1,0 +1,18 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+100,2013,B,M,Oct 14,FW,1,256000,256000,False,SHEET,mpr-octoberfy2015.pdf
+100,2013,B,M,Nov 14,FW,3200001,3456000,256000,False,SHEET,mpr-novemberfy2015.pdf
+100,2013,B,M,Dec 14,FW,6400001,6784000,384000,False,PACK,mpr-decemberfy2015.pdf
+100,2013,B,M,Jan 15,FW,9600001,9984000,384000,False,PACK,mpr-januaryfy2015.pdf
+100,2013,B,M,Feb 15,FW,12800001,14080000,1280000,False,PACK,mpr-februaryfy2015.pdf
+100,2013,B,M,Mar 15,FW,16000001,21120000,5120000,False,PACK,mpr-marchfy2015_0.pdf
+100,2013,B,M,Nov 17,FW,22400001,25600000,3200000,False,PACK,mpr-novemberfy2018_0.pdf
+100,2013,B,M,Dec 17,FW,25600001,26240000,640000,False,SHEET,mpr-decemberfy2018.pdf
+100,2013,B,M,Apr 18,FW,28800001,32000000,3200000,False,PACK,mpr-aprilfy2018.pdf
+100,2013,B,M,May 18,FW,32000001,32128000,128000,False,SHEET,mpr-mayfy2018.pdf
+100,2013,D,M,Mar 19,FW,1,3200000,3200000,False,PACK,mar-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+100,2013,D,M,Apr 19,FW,3200001,3520000,320000,False,SHEET,apr-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+100,2013,F,M,May 19,FW,1,128000,128000,False,SHEET,may-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+100,2013,G,M,Jun 18,FW,1,640000,640000,False,SHEET,mpr-junefy2018.pdf
+100,2013,G,M,Jul 18,FW,3200001,6400000,3200000,False,PACK,mpr-julyfy2018.pdf
+100,2013,L,M,May 17,FW,1,640000,640000,False,SHEET,mpr-mayfy2017.pdf
+100,2013,L,M,Oct 18,FW,3200001,3840000,640000,False,SHEET,mpr-octoberfy2019_0.pdf

@@ -1,0 +1,12 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+5,2021,A,Q,Nov 22,FW,1,500000,500000,False,SHEET,2-November_FY23_End_of_the_Month_Report_12.6.22.pdf
+5,2021,A,Q,Nov 22,FW,3200001,4800000,1600000,False,PACK,2-November_FY23_End_of_the_Month_Report_12.6.22.pdf
+5,2021,B,Q,Apr 23,FW,1,640000,640000,False,SHEET,7-April_FY23_End_of_the_Month_Report_5.8.23.pdf
+5,2021,B,Q,Apr 23,FW,3200001,6400000,3200000,False,PACK,7-April_FY23_End_of_the_Month_Report_5.8.23.pdf
+5,2021,F,Q,Aug 23,FW,1,640000,640000,False,SHEET,11-Aug_FY23_End_of_the_Month_Report_9.5.23.pdf
+5,2021,F,Q,May 25,FW,3200001,3840000,640000,False,SHEET,May_2025_Monthly_Production_Report.pdf
+5,2021,H,Q,May 24,FW,1,640000,640000,False,SHEET,508-5-May_CY24_End_of_the_Month_Report_6-6-2024.pdf
+5,2021,I,Q,Sep 23,FW,1,3200000,3200000,False,PACK,12-Sep_FY23_End_of_the_Month_Report_10.26.23.pdf
+5,2021,J,Q,Oct 23,FW,1,3200000,3200000,False,PACK,1-October_FY24_End_of_the_Month_Report_11-6-2023.pdf
+5,2021,K,Q,Jul 25,FW,1,320000,320000,False,SHEET,July_2025_Monthly_Production_Report.pdf
+5,2021,K,Q,Jul 25,FW,3200001,6400000,3200000,False,PACK,July_2025_Monthly_Production_Report.pdf

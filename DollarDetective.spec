@@ -30,7 +30,9 @@ datas = [
 # patterns/ tree, preserving structure (skip caches and the writable user dir --
 # user patterns live in the per-user data dir, not the read-only bundle).
 for p in Path('patterns').rglob('*'):
-    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts:
+    # (local-only uspapermoney star data, printings_*.csv, must never ship)
+    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts \
+            and not (p.parent.name == 'star_notes' and p.name.startswith('printings_')):
         datas.append((str(p), str(p.parent)))
 # Built-in sample bills for the Crop Manager's Setup Wizard
 # (assets/samples/<denom>/<denom>.jpg + _b.jpg).

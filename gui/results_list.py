@@ -1180,7 +1180,55 @@ class ResultsList(QWidget):
         copy_action.triggered.connect(lambda: self._copy_serial(result))
         menu.addAction(copy_action)
 
+        # Star notes: run info from the bundled BEP-derived star printings
+        # (patterns/data/star_notes) + a link to the online lookup, pre-filled
+        # when we know the series. $1 only -- results don't carry a
+        # denomination yet.
+        if not is_multi_select:
+            self._add_star_note_actions(menu, result)
+
         menu.exec(self.tree.viewport().mapToGlobal(pos))
+
+    def _add_star_note_actions(self, menu: QMenu, result: dict):
+        from dollar_detective import star_notes
+        serial = (result.get('serial') or '').strip()
+        if not star_notes.is_star(serial):
+            return
+        series = (result.get('series_year') or '').strip()
+        menu.addSeparator()
+        info = star_notes.lookup(
+            serial, series,
+            facility=star_notes.facility_from_plate(result.get('front_plate', '')))
+        if info is not None:
+            summary = info.summary()
+            info_action = QAction(f"Star run: {summary}", self)
+            info_action.setEnabled(False)
+            menu.addAction(info_action)
+            if info.label_text():
+                copy_run = QAction("Copy Star Run Info", self)
+                copy_run.triggered.connect(
+                    lambda: self._copy_text(summary))
+                menu.addAction(copy_run)
+        url = star_notes.online_lookup_url(serial, series)
+        label = ("Look Up Star Note Online" if series
+                 else "Look Up Star Note Online (no series detected — enter it on the site)")
+        online = QAction(label, self)
+        online.setToolTip(url)
+        online.triggered.connect(lambda: self._open_star_lookup(url, serial, bool(series)))
+        menu.addAction(online)
+
+    def _copy_text(self, text: str):
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(text)
+
+    def _open_star_lookup(self, url: str, serial: str, prefilled: bool):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if not prefilled:
+            # The blank form can't be pre-filled; put the serial on the
+            # clipboard so the user can paste it.
+            self._copy_text(serial)
+        QDesktopServices.openUrl(QUrl(url))
 
     def _current_pattern_overrides(self, result: dict) -> list:
         """The bill's currently-selected override pattern(s), as a list.

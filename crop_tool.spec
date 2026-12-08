@@ -46,7 +46,9 @@ for p in Path('assets/samples').rglob('*'):
 # patterns/ tree (needed by the pattern engine for serial-based crop naming),
 # skipping caches and the writable user dir.
 for p in Path('patterns').rglob('*'):
-    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts:
+    # (local-only uspapermoney star data, printings_*.csv, must never ship)
+    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts \
+            and not (p.parent.name == 'star_notes' and p.name.startswith('printings_')):
         datas.append((str(p), str(p.parent)))
 
 binaries = []

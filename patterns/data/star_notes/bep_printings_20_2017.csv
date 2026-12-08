@@ -1,0 +1,15 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+20,2017,D,N,Dec 18,DC,1,160000,160000,False,SHEET,mpr-decemberfy2019.pdf
+20,2017,E,N,Feb 19,DC,1,6400000,6400000,False,PACK,feb-fy19-federal-reserve-notes-printed-federal-reserve-notes_0.pdf
+20,2017,E,N,Mar 19,DC,6400001,9600000,3200000,False,PACK,mar-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+20,2017,F,N,Mar 19,DC,1,320000,320000,False,SHEET,mar-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+20,2017,F,N,Jun 19,DC,3200001,3520000,320000,False,SHEET,JuneFY19_0.pdf
+20,2017,F,N,Jul 19,DC,6400001,12800000,6400000,False,PACK,jul-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+20,2017,J,N,May 18,DC,1,320000,320000,False,SHEET,mpr-mayfy2018.pdf
+20,2017,K,N,Sep 18,DC,1,3200000,3200000,False,PACK,mpr-septemberfy2018.pdf
+20,2017,K,N,Feb 19,FW,3200001,3840000,640000,False,PACK,feb-fy19-federal-reserve-notes-printed-federal-reserve-notes_0.pdf
+20,2017,K,N,Mar 19,FW,6400001,9600000,3200000,False,PACK,mar-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+20,2017,K,N,Apr 19,FW,9600001,12800000,3200000,False,PACK,apr-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+20,2017,L,N,Jan 18,FW,1,3200000,3200000,False,PACK,mpr-januaryfy2018.pdf
+20,2017,L,N,Feb 18,FW,3200001,3840000,640000,False,SHEET,mpr-februaryfy2018.pdf
+20,2017,L,N,Jan 19,FW,6400001,9600000,3200000,False,PACK,jan-fy19-federal-reserve-notes-printed-federal-reserve-notes_0.pdf

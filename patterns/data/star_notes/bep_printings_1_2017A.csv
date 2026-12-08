@@ -1,0 +1,24 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+1,2017A,A,,Dec 19,DC,1,3200000,3200000,False,PACK,mprdecfy20.pdf
+1,2017A,A,,Jan 20,DC,3200001,3450000,250000,False,SHEET,jan-fy20-federal-reserve-notes-printed-federal-reserve-notes.pdf
+1,2017A,B,,Feb 20,DC,1,3200000,3200000,False,PACK,Feb-FY20-Federal-Reserve-Notes-Printed-Federal-Reserve-Notes.pdf
+1,2017A,B,,Apr 22,FW,3200001,3840000,640000,False,SHEET,7-_April_FY22_End_of_the_Month_Report_5-6-22.pdf
+1,2017A,B,,Apr 22,FW,6400001,9600000,3200000,False,PACK,7-_April_FY22_End_of_the_Month_Report_5-6-22.pdf
+1,2017A,D,,Jul 22,FW,1,500000,500000,False,SHEET,Revised_10-JulyFY22_End_of_the_Month_Report_8-9-22.pdf
+1,2017A,E,,Apr 21,FW,1,250000,250000,False,SHEET,7-apr-fy21-end-of-the-month-report-5-4-2021.pdf
+1,2017A,E,,Sep 22,FW,3200001,3450000,250000,False,SHEET,Sept_FY22_1.pdf
+1,2017A,F,,May 20,FW,1,3200000,3200000,False,PACK,mpr-mayfy2020.pdf
+1,2017A,F,,Jun 20,FW,3200001,3840000,640000,False,SHEET,mpr-junefy2020.pdf
+1,2017A,F,,Sep 22,FW,6400001,6900000,500000,False,SHEET,Sept_FY22_1.pdf
+1,2017A,F,,Sep 22,FW,9600001,12800000,3200000,False,PACK,Sept_FY22_1.pdf
+1,2017A,F,,Nov 22,FW,12800001,16000000,3200000,False,PACK,2-November_FY23_End_of_the_Month_Report_12.6.22.pdf
+1,2017A,F,,Dec 22,FW,16000001,16250000,250000,False,SHEET,3-December_FY23_End_of_the_Month_Report_1.6.23.pdf
+1,2017A,G,,May 20,DC,1,3200000,3200000,False,PACK,mpr-mayfy2020.pdf
+1,2017A,G,,Feb 21,FW,3200001,6400000,3200000,False,PACK,mpr-februaryfy2021.pdf
+1,2017A,G,,Oct 22,DC,6400001,6900000,500000,False,SHEET,1-October_FY23_End_of_the_Month_Report_11-21-2022_0.pdf
+1,2017A,G,,Nov 22,DC,9600001,10880000,1280000,False,PACK,2-November_FY23_End_of_the_Month_Report_12.6.22.pdf
+1,2017A,G,,Feb 23,DC,12800001,14080000,1280000,False,PACK,5-February_FY23_End_of_the_Month_Report_3.7.23_1.pdf
+1,2017A,G,,Feb 23,DC,16000001,16300000,300000,False,SHEET,5-February_FY23_End_of_the_Month_Report_3.7.23_1.pdf
+1,2017A,L,,Nov 19,FW,1,3200000,3200000,False,PACK,mprnovfy20.pdf
+1,2017A,L,,Dec 19,DC,3200001,3840000,640000,False,SHEET,mprdecfy20.pdf
+1,2017A,L,,Nov 21,FW,6400001,6900000,500000,False,SHEET,2-_November_FY22_End_of_the_Month_Report_12-3-21.pdf

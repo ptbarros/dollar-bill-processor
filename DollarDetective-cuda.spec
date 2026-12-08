@@ -33,7 +33,9 @@ for p in Path('easyocr_models').rglob('*'):
     if p.is_file():
         datas.append((str(p), 'easyocr_models'))
 for p in Path('patterns').rglob('*'):
-    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts:
+    # (local-only uspapermoney star data, printings_*.csv, must never ship)
+    if p.is_file() and '__pycache__' not in p.parts and 'user' not in p.parts \
+            and not (p.parent.name == 'star_notes' and p.name.startswith('printings_')):
         datas.append((str(p), str(p.parent)))
 # Built-in sample bills for the Crop Manager's Setup Wizard.
 for p in Path('assets/samples').rglob('*'):
