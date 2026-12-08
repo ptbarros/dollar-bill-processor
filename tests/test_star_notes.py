@@ -33,6 +33,8 @@ def fixture_data(tmp_path, monkeypatch):
         (tmp_path / f'printings_1_{series}.csv').write_text(
             HEADER + ''.join(f'1,{series},{r}\n' for r in rows))
     monkeypatch.setattr(sn, 'data_dir', lambda: tmp_path)
+    # Never read the developer's real extra-printings file.
+    monkeypatch.setattr(sn, 'user_extra_file', lambda: tmp_path / 'no-user-extra.csv')
     sn._load_printings.cache_clear()
     yield
     sn._load_printings.cache_clear()
@@ -139,3 +141,48 @@ def test_one_letter_serials_ignore_the_bep_series_letter(tmp_path):
     info = sn.lookup('D00012345*', '2021', '1')
     assert info and info.label_text() == '500K/500K Sheets Run 1 of 1'
     assert sn.lookup('QD00012345*', '2021', '1') is None
+
+
+# ---- hand-added extra printings ------------------------------------------------
+
+EXTRA_HEADER = ('denomination,series,district,prefix,month,facility,start,end,'
+                'quantity,usage,kind,note\n')
+
+
+@pytest.fixture
+def user_extra(tmp_path, monkeypatch):
+    path = tmp_path / 'user' / 'extra_star_printings.csv'
+    monkeypatch.setattr(sn, 'user_extra_file', lambda: path)
+    return path
+
+
+def test_extra_printings_fill_a_gap_and_mark_est(tmp_path, user_extra):
+    _bep(tmp_path, '1', '2017A', [
+        'A,,Jan 20,DC,1,3200000,3200000,False,PACK,jan-fy20.pdf'])
+    assert sn.lookup('A06138160*', '2017A').run is None      # BEP knows only run 1
+    sn.ensure_user_extra_file()
+    with open(user_extra, 'a', encoding='utf-8') as fh:       # as Ed would type it
+        fh.write('1,2017a,a,,,,"3,200,001","6,400,000",,Regular,missing,seen by Ed\n'
+                 '1,2017A,A,,,,6400001,9600000,3200000,Regular,est,collector reports\n')
+    sn.reload_data()
+    info = sn.lookup('A06138160*', '2017A')
+    assert info.label_text() == '3.2M/9.6M Regular Run 2 of 3'
+    assert info.run.kind == 'missing' and info.run.note == 'seen by Ed'
+    assert sn.lookup('A08368036*', '2017A').label_text() == '3.2M est/9.6M Regular Run 3 of 3'
+
+
+def test_shipped_and_user_extra_files_merge_without_duplicates(tmp_path, user_extra):
+    row = '1,2013,B,,Oct 14,DC,1,250000,250000,Sheets,missing,report omits it\n'
+    (tmp_path / 'extra_printings.csv').write_text(EXTRA_HEADER + row)
+    user_extra.parent.mkdir(parents=True)
+    user_extra.write_text(EXTRA_HEADER + row + '1,2013,B,,,,oops,,,,missing,\n')
+    sn.reload_data()
+    runs = sn.district_runs('2013', 'B')
+    assert sum(1 for r in runs if r.kind) == 1
+    assert sn.extra_problems() == ['extra_star_printings.csv line 3']
+    assert '2013' in sn.available_series('1')
+
+
+def test_ensure_user_extra_file_writes_only_a_header(user_extra):
+    path = sn.ensure_user_extra_file()
+    assert path.read_text().strip() == ','.join(sn.EXTRA_FIELDS)

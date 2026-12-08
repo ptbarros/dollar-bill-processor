@@ -25,8 +25,12 @@ def _usage(u: str) -> str:
     return {"SHEET": "Sheets", "PACK": "Regular"}.get(u, "")
 
 
-def _source(src: str) -> str:
-    return "BEP report" if src else "chart (local)"
+def _source(run) -> str:
+    if run.kind == "est":
+        return "Added by hand (est)"
+    if run.kind:
+        return "Added by hand"
+    return "BEP report" if run.source else "chart (local)"
 
 
 class StarRunsDialog(QDialog):
@@ -91,6 +95,19 @@ class StarRunsDialog(QDialog):
         layout.addWidget(self.table, 1)
 
         buttons = QHBoxLayout()
+        extra_btn = QPushButton("Edit Extra Printings…")
+        extra_btn.setToolTip(
+            "Add printings the BEP reports leave out, or estimated (est) runs, in a "
+            "spreadsheet. Columns: denomination, series, district, prefix (series letter "
+            "for $5–$100), month (e.g. Nov 14), facility (DC/FW), start, end, quantity, "
+            "usage (Sheets/Regular), kind (missing/est), note (where it came from). "
+            "Save it, then press Reload.")
+        extra_btn.clicked.connect(self._edit_extra)
+        buttons.addWidget(extra_btn)
+        reload_btn = QPushButton("Reload")
+        reload_btn.setToolTip("Re-read the extra printings after editing them")
+        reload_btn.clicked.connect(self._reload)
+        buttons.addWidget(reload_btn)
         copy_btn = QPushButton("Copy Table")
         copy_btn.setToolTip("Copy this district's runs as tab-separated text (paste into a spreadsheet)")
         copy_btn.clicked.connect(self._copy)
@@ -153,13 +170,17 @@ class StarRunsDialog(QDialog):
             ranges.setdefault((r.lo, r.hi), []).append(r.number)
         dup_numbers = {n for nums in ranges.values() if len(nums) > 1 for n in nums}
         for i, r in enumerate(runs):
-            cells = [str(r.number), f"{r.lo:,} – {r.hi:,}", sn.fmt_count(r.quantity),
-                     _usage(r.usage), r.month, r.facility, _source(r.source)]
+            size = sn.fmt_count(r.quantity) + (" est" if r.kind == "est" else "")
+            cells = [str(r.number), f"{r.lo:,} – {r.hi:,}", size,
+                     _usage(r.usage), r.month, r.facility, _source(r)]
             if r.number in dup_numbers:
                 cells[1] += "  (reprint)"
             for c, text in enumerate(cells):
                 item = QTableWidgetItem(text)
-                if r.source:
+                if r.kind:
+                    item.setToolTip("Added by hand" + (f": {r.note}" if r.note else ""))
+                    item.setForeground(QColor("#8a5a00"))
+                elif r.source:
                     item.setToolTip(f"From {r.source}")
                 if r.number in self._highlight_numbers:
                     item.setBackground(QColor("#fff3b0"))
@@ -169,8 +190,10 @@ class StarRunsDialog(QDialog):
         label = self.district_combo.currentText()
         if runs:
             extra = f" · {len(dup_numbers)} reprinted" if dup_numbers else ""
-            local = sum(1 for r in runs if not r.source)
+            local = sum(1 for r in runs if not r.source and not r.kind)
             extra += f" · {local} from the local chart" if local else ""
+            hand = sum(1 for r in runs if r.kind)
+            extra += f" · {hand} added by hand" if hand else ""
             self.summary.setText(
                 f"<b>${self._denom()} {self.series_combo.currentText()} {label}★</b>: "
                 f"{sn.fmt_count(total)} star notes in {len(runs)} runs{extra}")
@@ -212,6 +235,31 @@ class StarRunsDialog(QDialog):
         self.summary.setText(self.summary.text() + f"<br>{serial}: {info.summary()}")
         if info.matches:
             self.table.scrollToItem(self.table.item(info.matches[0].number - 1, 0))
+
+    def _edit_extra(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        path = sn.ensure_user_extra_file()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+        self.summary.setText(
+            f"Opened {path}<br>One row per printing; kind = <i>missing</i> (left out of "
+            "the BEP reports) or <i>est</i> (estimated run). Save, then press Reload.")
+
+    def _reload(self):
+        sn.reload_data()
+        keep = (self.series_combo.currentText(), self.district_combo.currentData())
+        self._fill_series()
+        i = self.series_combo.findText(keep[0])
+        if i >= 0:
+            self.series_combo.setCurrentIndex(i)
+        j = self.district_combo.findData(keep[1])
+        if j >= 0:
+            self.district_combo.setCurrentIndex(j)
+        sn.extra_printings()
+        bad = sn.extra_problems()
+        if bad:
+            self.summary.setText(self.summary.text() + "<br><span style='color:#c62828'>"
+                                 "Couldn't read: " + ", ".join(bad) + "</span>")
 
     def _copy(self):
         rows = ["\t".join(COLUMNS)]

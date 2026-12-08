@@ -30,6 +30,15 @@ Data, one row per monthly star printing:
   only (gitignored): uspapermoney.io's chart via tools/parse_star_tables.py.
   Used only for printings before Oct 2002, which the BEP reports don't cover
   (series 1993/1995, early 1999). Not shipped without their permission.
+* extra printings, added BY HAND: printings the BEP reports leave out (some
+  months' reports simply omit them, e.g. 2013 B Oct/Nov 2014) and "est" runs
+  known only from notes collectors have found. One shipped file,
+  patterns/data/star_notes/extra_printings.csv, plus the user's own working
+  copy in the user-data folder (extra_star_printings.csv) so edits survive
+  updates. Columns: denomination,series,district,prefix,month,facility,start,
+  end,quantity,usage,kind,note -- kind is "missing" or "est"; note says where
+  the figure came from. They're always shown as added by hand, never mixed up
+  with government figures.
 
 We do NOT use mycurrencycollection.com's data (no permission, per Ed
 2026-11-27). Their "est" run sizes are their own research and aren't in the
@@ -108,6 +117,8 @@ class Run:
     usage: str         # 'SHEET' / 'PACK' / ''
     gapped: bool       # pre-Sep-1995: serials spread with gaps through the block
     source: str = ''   # BEP report file name, or '' for the local chart data
+    kind: str = ''     # '' = from a data file; 'missing' / 'est' = added by hand
+    note: str = ''     # where a hand-added figure came from
 
     def covers(self, number: int) -> bool:
         return self.lo <= number <= self.hi
@@ -148,7 +159,9 @@ class StarRunInfo:
         run = self.run
         if run is None:
             return ''
-        parts = [f'{fmt_count(run.quantity)}/{fmt_count(self.district_total)}']
+        # Ed's sheet puts "est" right after the run size: "3.2M est/9.6M".
+        size = fmt_count(run.quantity) + (' est' if run.kind == 'est' else '')
+        parts = [f'{size}/{fmt_count(self.district_total)}']
         if run.usage:
             # Ed's words: SHEET runs -> "Sheets", PACK runs -> "Regular".
             parts.append('Sheets' if run.usage == 'SHEET' else 'Regular')
@@ -180,11 +193,83 @@ def fmt_count(n: Optional[int]) -> str:
     return str(n)
 
 
+EXTRA_FIELDS = ['denomination', 'series', 'district', 'prefix', 'month', 'facility',
+                'start', 'end', 'quantity', 'usage', 'kind', 'note']
+EXTRA_KINDS = ('missing', 'est')
+
+
 def _read(path: Path) -> list:
     if not path.exists():
         return []
-    with open(path, newline='', encoding='utf-8') as fh:
+    # utf-8-sig: a CSV saved from Excel starts with a byte-order mark.
+    with open(path, newline='', encoding='utf-8-sig') as fh:
         return list(csv.DictReader(fh))
+
+
+def user_extra_file() -> Path:
+    """The user's own extra-printings file (survives app updates)."""
+    from dollar_detective.resource_path import user_data_dir
+    return user_data_dir() / 'extra_star_printings.csv'
+
+
+def ensure_user_extra_file() -> Path:
+    """Create the user's extra-printings file with just its header row."""
+    path = user_extra_file()
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, 'w', newline='', encoding='utf-8') as fh:
+            csv.writer(fh).writerow(EXTRA_FIELDS)
+    return path
+
+
+def _clean_int(v) -> int:
+    return int(str(v).replace(',', '').strip())
+
+
+def extra_printings() -> list:
+    """Hand-added printings (shipped file + the user's), normalised; rows that
+    don't parse are skipped and listed by extra_problems()."""
+    rows, problems, seen = [], [], set()
+    for path in (data_dir() / 'extra_printings.csv', user_extra_file()):
+        for i, r in enumerate(_read(path), 2):
+            try:
+                rec = {k: (r.get(k) or '').strip() for k in EXTRA_FIELDS}
+                rec['series'] = rec['series'].upper()
+                rec['district'] = rec['district'].upper()
+                rec['prefix'] = rec['prefix'].upper()
+                rec['facility'] = rec['facility'].upper()
+                rec['usage'] = {'SHEETS': 'SHEET', 'REGULAR': 'PACK'}.get(
+                    rec['usage'].upper(), rec['usage'].upper())
+                rec['kind'] = rec['kind'].lower() or 'missing'
+                start, end = _clean_int(rec['start']), _clean_int(rec['end'])
+                qty = _clean_int(rec['quantity']) if rec['quantity'] else end - start + 1
+                if not (rec['denomination'] and rec['series'] and rec['district']) \
+                        or end < start or rec['kind'] not in EXTRA_KINDS:
+                    raise ValueError
+            except (ValueError, TypeError):
+                problems.append(f'{path.name} line {i}')
+                continue
+            rec.update(start=str(start), end=str(end), quantity=str(qty), gapped='False',
+                       source='')
+            key = (rec['denomination'], rec['series'], rec['prefix'], rec['district'],
+                   rec['start'], rec['end'], rec['month'])
+            if key not in seen:
+                seen.add(key)
+                rows.append(rec)
+    extra_printings.problems = problems
+    return rows
+
+
+extra_printings.problems = []
+
+
+def extra_problems() -> list:
+    return list(extra_printings.problems)
+
+
+def reload_data():
+    """Forget cached printings (after the extra-printings file is edited)."""
+    _load_printings.cache_clear()
 
 
 @lru_cache(maxsize=256)
@@ -195,7 +280,9 @@ def _load_printings(denomination: str, series: str) -> tuple:
     local = _read(data_dir() / f'printings_{denomination}_{series}.csv')
     if bep:
         local = [r for r in local if _month_key(r.get('month', '')) < BEP_START]
-    return tuple(bep + local)
+    extra = [r for r in extra_printings()
+             if r['denomination'] == denomination and r['series'] == series]
+    return tuple(bep + local + extra)
 
 
 def has_data(series: str, denomination: str = '1') -> bool:
@@ -208,6 +295,7 @@ def available_series(denomination: str = '1') -> List[str]:
     for pat in (f'bep_printings_{denomination}_*.csv', f'printings_{denomination}_*.csv'):
         for p in data_dir().glob(pat):
             names.add(p.stem.rsplit('_', 1)[-1])
+    names |= {r['series'] for r in extra_printings() if r['denomination'] == str(denomination)}
     return sorted(names, key=lambda n: (n[:4], n[4:]))
 
 
@@ -236,7 +324,8 @@ def district_runs(series: str, district: str, denomination: str = '1',
         gapped = p.get('gapped') == 'True'
         common = dict(month=p['month'], facility=p.get('facility', ''),
                       usage=(p.get('usage') or '').upper(), gapped=gapped,
-                      source=p.get('source', ''))
+                      source=p.get('source', ''), kind=p.get('kind', ''),
+                      note=p.get('note', ''))
         if gapped:
             raw.append(dict(block=_run_block(start), lo=start, hi=end,
                             quantity=int(p['quantity']), **common))
