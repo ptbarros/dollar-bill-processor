@@ -19,11 +19,17 @@ counts as two runs, and when the BEP printed the same serials twice (e.g.
 2013 B: DC Nov 2014 and Fort Worth Jun 2016) each printing is its own run.
 Runs are numbered by block, then by print date.
 
-Data: patterns/data/star_notes/printings_<denom>_<series>.csv, one row per
-monthly star printing (built by tools/parse_star_tables.py). Source: the
-BEP's monthly production reports, via uspapermoney.io's per-series chart for
-now. The BEP reports also say Sheets vs Regular (which quantity column the
-run is in); the chart doesn't, so `usage` is optional in the CSV.
+Data, one row per monthly star printing:
+
+* patterns/data/star_notes/bep_printings_<denom>_<series>.csv -- parsed from
+  the BEP's own monthly production reports (FY2003 on; public-domain US
+  government data, committed and shipped). Built by tools/fetch_bep_reports.py
+  + tools/parse_bep_reports.py. Gives facility (DC/FW) and usage (SHEET/PACK)
+  for every printing.
+* patterns/data/star_notes/printings_<denom>_<series>.csv -- optional, LOCAL
+  only (gitignored): uspapermoney.io's chart via tools/parse_star_tables.py.
+  Used only for printings before Oct 2002, which the BEP reports don't cover
+  (series 1993/1995, early 1999). Not shipped without their permission.
 
 We do NOT use mycurrencycollection.com's data (no permission, per Ed
 2026-11-27). Their "est" run sizes are their own research and aren't in the
@@ -47,7 +53,9 @@ LOOKUP_BASE = 'https://www.mycurrencycollection.com/reference/star-notes/lookup'
 
 RUN_BLOCK = 3_200_000
 
-_SERIAL_RE = re.compile(r'^([A-L])(\d{8})\*$')
+# $1/$2: "B12345678*"; $5-$100 (1996+): series letter + district, "MB12345678*".
+_SERIAL_RE = re.compile(r'^([A-Z])?([A-L])(\d{8})\*$')
+BEP_START = (2002, 10)   # first month the BEP reports cover (FY2003)
 _MONTHS = {m: i for i, m in enumerate(
     'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(), 1)}
 
@@ -99,6 +107,7 @@ class Run:
     facility: str      # 'DC' / 'FW' / ''
     usage: str         # 'SHEET' / 'PACK' / ''
     gapped: bool       # pre-Sep-1995: serials spread with gaps through the block
+    source: str = ''   # BEP report file name, or '' for the local chart data
 
     def covers(self, number: int) -> bool:
         return self.lo <= number <= self.hi
@@ -171,29 +180,63 @@ def fmt_count(n: Optional[int]) -> str:
     return str(n)
 
 
-@lru_cache(maxsize=None)
-def _load_printings(denomination: str, series: str) -> tuple:
-    path = data_dir() / f'printings_{denomination}_{series}.csv'
+def _read(path: Path) -> list:
     if not path.exists():
-        return ()
+        return []
     with open(path, newline='', encoding='utf-8') as fh:
-        return tuple(csv.DictReader(fh))
+        return list(csv.DictReader(fh))
+
+
+@lru_cache(maxsize=256)
+def _load_printings(denomination: str, series: str) -> tuple:
+    """BEP-report printings, plus local pre-Oct-2002 rows the reports don't
+    cover (or every local row when there's no BEP file for the series)."""
+    bep = _read(data_dir() / f'bep_printings_{denomination}_{series}.csv')
+    local = _read(data_dir() / f'printings_{denomination}_{series}.csv')
+    if bep:
+        local = [r for r in local if _month_key(r.get('month', '')) < BEP_START]
+    return tuple(bep + local)
 
 
 def has_data(series: str, denomination: str = '1') -> bool:
     return bool(_load_printings(str(denomination), (series or '').strip().upper()))
 
 
-def district_runs(series: str, district: str, denomination: str = '1') -> List[Run]:
-    """Split each printing into per-block runs and number them."""
+def available_series(denomination: str = '1') -> List[str]:
+    """Series with any printing data for a denomination, oldest first."""
+    names = set()
+    for pat in (f'bep_printings_{denomination}_*.csv', f'printings_{denomination}_*.csv'):
+        for p in data_dir().glob(pat):
+            names.add(p.stem.rsplit('_', 1)[-1])
+    return sorted(names, key=lambda n: (n[:4], n[4:]))
+
+
+def districts(series: str, denomination: str = '1') -> List[tuple]:
+    """(prefix, district) pairs with printings; prefix is '' for $1/$2."""
+    out = set()
+    for p in _load_printings(str(denomination), series):
+        out.add(('' if str(denomination) in ('1', '2') else p.get('prefix', ''),
+                 p['district']))
+    return sorted(out)
+
+
+def district_runs(series: str, district: str, denomination: str = '1',
+                  prefix: str = '') -> List[Run]:
+    """Split each printing into per-block runs and number them. `prefix` is the
+    series letter of a two-letter ($5-$100) serial; $1/$2 serials have none
+    (the BEP's newer reports list one anyway, so it's ignored there)."""
     raw = []
+    one_letter = str(denomination) in ('1', '2')
     for p in _load_printings(str(denomination), series):
         if p['district'] != district:
+            continue
+        if not one_letter and prefix and p.get('prefix', '') != prefix:
             continue
         start, end = int(p['start']), int(p['end'])
         gapped = p.get('gapped') == 'True'
         common = dict(month=p['month'], facility=p.get('facility', ''),
-                      usage=(p.get('usage') or '').upper(), gapped=gapped)
+                      usage=(p.get('usage') or '').upper(), gapped=gapped,
+                      source=p.get('source', ''))
         if gapped:
             raw.append(dict(block=_run_block(start), lo=start, hi=end,
                             quantity=int(p['quantity']), **common))
@@ -216,8 +259,13 @@ def lookup(serial: str, series: str, denomination: str = '1',
     denomination = str(denomination)
     if not m or not series or not has_data(series, denomination):
         return None
-    district, number = m.group(1), int(m.group(2))
-    runs = district_runs(series, district, denomination)
+    prefix, district, number = m.group(1) or '', m.group(2), int(m.group(3))
+    one_letter = denomination in ('1', '2')
+    if one_letter and prefix:
+        return None                    # $1/$2 serials have a single letter
+    if not one_letter and not prefix:
+        return None
+    runs = district_runs(series, district, denomination, prefix)
     return StarRunInfo(serial=serial.strip().upper(), series=series,
                        denomination=denomination, district=district, runs=runs,
                        matches=[r for r in runs if r.covers(number)],

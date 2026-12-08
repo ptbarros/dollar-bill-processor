@@ -1,0 +1,4 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+2,2009,B,,Apr 12,FW,1,128000,128000,False,SHEET,mpr-aprilfy2012.pdf
+2,2009,K,,Feb 12,FW,1,512000,512000,False,PACK,mpr-februaryfy2012.pdf
+2,2009,L,,Apr 12,FW,1,128000,128000,False,SHEET,mpr-aprilfy2012.pdf

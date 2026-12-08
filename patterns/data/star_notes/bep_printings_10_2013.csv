@@ -1,0 +1,6 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+10,2013,B,M,Dec 14,FW,1,3200000,3200000,False,PACK,mpr-decemberfy2015.pdf
+10,2013,B,M,Jan 15,FW,3200001,3840000,640000,False,SHEET,mpr-januaryfy2015.pdf
+10,2013,E,M,Feb 18,FW,1,64000,64000,False,SHEET,mpr-februaryfy2018.pdf
+10,2013,F,M,Oct 17,FW,1,128000,128000,False,SHEET,monthly-production-report-october-fy2018.pdf
+10,2013,L,M,Feb 17,FW,1,3200000,3200000,False,PACK,mpr-februaryfy2017.pdf

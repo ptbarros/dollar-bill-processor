@@ -411,6 +411,12 @@ class MainWindow(QMainWindow):
         find_crop_action.triggered.connect(lambda: self._open_find_crop())
         tools_menu.addAction(find_crop_action)
 
+        star_runs_action = QAction("Star &Note Runs...", self)
+        star_runs_action.setToolTip("Reference chart of star-note runs by series and district "
+                                    "(run sizes, print dates, DC/FW, Sheets/Regular)")
+        star_runs_action.triggered.connect(lambda: self._open_star_runs())
+        tools_menu.addAction(star_runs_action)
+
         label_preview_action = QAction("&Label Preview && Print...", self)
         label_preview_action.setShortcut("Ctrl+Shift+L")
         label_preview_action.setToolTip("Preview printable labels for queued bills, flag overflow, edit line 3, save PDF")
@@ -1209,6 +1215,21 @@ class MainWindow(QMainWindow):
         dlg.raise_()
         dlg.activateWindow()
         dlg.serial_edit.setFocus()
+
+    def _open_star_runs(self, serial: str = "", series: str = ""):
+        """Open the non-modal Star Note Runs reference chart."""
+        from .star_runs_dialog import StarRunsDialog
+        dlg = getattr(self, '_star_runs_dialog', None)
+        if dlg is None:
+            dlg = StarRunsDialog(self)
+            self._star_runs_dialog = dlg
+        if serial and series:
+            dlg.serial_edit.setText(serial)
+            dlg.find_series.setText(series)
+            dlg._find_serial()
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     def _open_find_crop(self, initial_serial: str = ""):
         """Open the non-modal Find Crop by Serial utility."""

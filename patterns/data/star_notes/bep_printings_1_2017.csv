@@ -1,0 +1,23 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+1,2017,A,,Oct 18,DC,1,3200000,3200000,False,PACK,mpr-octoberfy2019_0.pdf
+1,2017,A,,Oct 19,DC,3200001,4000000,800000,False,PACK,mproctfy20.pdf
+1,2017,A,,Nov 19,DC,6400001,6425000,25000,False,SHEET,mprnovfy20.pdf
+1,2017,B,,May 18,DC,1,3200000,3200000,False,PACK,mpr-mayfy2018.pdf
+1,2017,E,,Feb 19,FW,1,3200000,3200000,False,PACK,feb-fy19-federal-reserve-notes-printed-federal-reserve-notes_0.pdf
+1,2017,F,,Oct 17,DC,1,250000,250000,False,SHEET,monthly-production-report-october-fy2018.pdf
+1,2017,F,,Nov 17,DC,3200001,6400000,3200000,False,PACK,mpr-novemberfy2018_0.pdf
+1,2017,F,,Feb 19,DC,6400001,9600000,3200000,False,PACK,feb-fy19-federal-reserve-notes-printed-federal-reserve-notes_0.pdf
+1,2017,F,,Jun 19,DC,9600001,12800000,3200000,False,PACK,JuneFY19_0.pdf
+1,2017,G,,Feb 18,FW,1,3200000,3200000,False,PACK,mpr-februaryfy2018.pdf
+1,2017,H,,Apr 18,FW,1,3200000,3200000,False,PACK,mpr-aprilfy2018.pdf
+1,2017,H,,Nov 18,FW,3200001,3700000,500000,False,SHEET,mpr-novemberfy2019_0.pdf
+1,2017,I,,Apr 18,FW,1,250000,250000,False,SHEET,mpr-aprilfy2018.pdf
+1,2017,J,,Nov 18,FW,1,3200000,3200000,False,PACK,mpr-novemberfy2019_0.pdf
+1,2017,J,,Dec 18,FW,3200001,3450000,250000,False,SHEET,mpr-decemberfy2019.pdf
+1,2017,K,,Jul 18,FW,1,3200000,3200000,False,PACK,mpr-julyfy2018.pdf
+1,2017,K,,Aug 18,FW,3200001,3450000,250000,False,SHEET,mpr-augustfy2018.pdf
+1,2017,K,,Sep 18,FW,6400001,12800000,6400000,False,,mpr-septemberfy2018.pdf
+1,2017,L,,Apr 19,FW,1,3200000,3200000,False,PACK,apr-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+1,2017,L,,May 19,FW,3200001,3700000,500000,False,SHEET,may-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+1,2017,L,,Jul 19,FW,6400001,9600000,3200000,False,PACK,jul-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+1,2017,L,,Oct 19,FW,9600001,11520000,1920000,False,PACK,mproctfy20.pdf

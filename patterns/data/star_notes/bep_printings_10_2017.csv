@@ -1,0 +1,6 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+10,2017,F,N,Apr 19,FW,1,128000,128000,False,SHEET,apr-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+10,2017,I,N,Jul 18,DC,3200001,6400000,3200000,False,PACK,mpr-julyfy2018.pdf
+10,2017,J,N,May 18,FW,1,1152000,1152000,False,PACK,mpr-mayfy2018.pdf
+10,2017,J,N,Jun 18,FW,3200001,3328000,128000,False,SHEET,mpr-junefy2018.pdf
+10,2017,L,N,Aug 18,DC,1,320000,320000,False,SHEET,mpr-augustfy2018.pdf

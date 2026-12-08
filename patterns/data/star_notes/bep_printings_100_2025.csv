@@ -1,0 +1,4 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+100,2025,B,R,May 26,DC,1,3200000,3200000,False,PACK,May_2026_Monthly_Production_Report.pdf
+100,2025,B,R,May 26,DC,3200001,3520000,320000,False,,May_2026_Monthly_Production_Report.pdf
+100,2025,B,R,Aug 26,DC,6400001,6720000,320000,False,SHEET,August_2026_Monthly_Production_Report.pdf

@@ -1,0 +1,21 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+20,2004,A,E,Sep 03,DC,1,320000,320000,False,SHEET,bosrfrnp-sept03.pdf
+20,2004,A,E,Oct 04,DC,3200001,3520000,320000,False,SHEET,bosrfrnp-oct04.pdf
+20,2004,A,E,Nov 04,DC,6400001,9600000,3200000,False,PACK,bosrfrnp-nov04.pdf
+20,2004,A,E,Oct 05,DC,9600001,10176000,576000,False,SHEET,bosrfrnp-oct05.pdf
+20,2004,B,E,May 05,DC,1,320000,320000,False,SHEET,bosrfrnp-may05.pdf
+20,2004,C,E,Aug 03,DC,1,3200000,3200000,False,PACK,bosrfrnp-aug03.pdf
+20,2004,C,E,Sep 03,DC,3200001,3520000,320000,False,SHEET,bosrfrnp-sept03.pdf
+20,2004,C,E,Apr 04,DC,6400001,6720000,320000,False,SHEET,bosrfrnp-april04.pdf
+20,2004,C,E,May 04,DC,9600001,12800000,3200000,False,PACK,bosrfrnp-may04.pdf
+20,2004,E,E,Apr 03,DC,1,640000,640000,False,SHEET,bosrfrnp-april03.pdf
+20,2004,E,E,May 03,DC,3200001,6400000,3200000,False,PACK,bosrfrnp-may03.pdf
+20,2004,F,E,Jun 04,FW,1,3200000,3200000,False,PACK,bosrfrnp-june04.pdf
+20,2004,F,E,Aug 05,FW,3200001,6400000,3200000,False,PACK,bosrfrnp-aug05.pdf
+20,2004,G,E,Jun 03,FW,1,3200000,3200000,False,PACK,bosrfrnp-june03.pdf
+20,2004,G,E,Jul 03,FW,3200001,3840000,640000,False,SHEET,bosrfrnp-july03.pdf
+20,2004,G,E,Dec 04,FW,6400001,7040000,640000,False,SHEET,bosrfrnp-dec04.pdf
+20,2004,J,E,Feb 04,FW,1,3200000,3200000,False,PACK,bosrfrnp-feb04.pdf
+20,2004,K,E,Jun 07,FW,1,384000,384000,False,SHEET,bosrfrnp-jun2007.pdf
+20,2004,L,E,Feb 04,FW,1,3200000,3200000,False,PACK,bosrfrnp-feb04.pdf
+20,2004,L,E,Mar 05,FW,3200001,6400000,3200000,False,PACK,bosrfrnp-march05.pdf

@@ -1,0 +1,6 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+50,2013,A,M,Oct 16,FW,1,640000,640000,False,SHEET,mpr-octfy2017.pdf
+50,2013,A,M,Aug 19,FW,3200001,4736000,1536000,False,PACK,aug-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+50,2013,B,M,Oct 17,FW,1,1920000,1920000,False,PACK,monthly-production-report-october-fy2018.pdf
+50,2013,E,M,Nov 14,FW,1,3200000,3200000,False,PACK,mpr-novemberfy2015.pdf
+50,2013,K,M,Jul 14,FW,1,640000,640000,False,PACK,mpr-julyfy2014_0.pdf

@@ -1,0 +1,4 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+10,2021,F,Q,Oct 24,DC,1,320000,320000,False,SHEET,10-Oct_CY24_End_of_the_Month_Report_11.6.24.pdf
+10,2021,H,Q,Feb 25,DC,1,320000,320000,False,SHEET,2-Feb_CY25_End_of_the_Month_Report_3-6-2025.pdf
+10,2021,J,Q,May 24,DC,1,3200000,3200000,False,PACK,508-5-May_CY24_End_of_the_Month_Report_6-6-2024.pdf

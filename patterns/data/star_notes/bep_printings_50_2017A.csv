@@ -1,0 +1,11 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+50,2017A,A,P,Oct 20,FW,1,640000,640000,False,SHEET,mpr_octoberfy21.pdf
+50,2017A,B,P,May 20,FW,1,160000,160000,False,SHEET,mpr-mayfy2020.pdf
+50,2017A,B,P,Jun 20,FW,3200001,4480000,1280000,False,PACK,mpr-junefy2020.pdf
+50,2017A,B,P,Nov 20,FW,6400001,7680000,1280000,False,PACK,mpr_novemberfy2021.pdf
+50,2017A,D,P,Oct 22,FW,1,3200000,3200000,False,PACK,1-October_FY23_End_of_the_Month_Report_11-21-2022_0.pdf
+50,2017A,D,P,Nov 22,FW,3200001,6400000,3200000,False,PACK,2-November_FY23_End_of_the_Month_Report_12.6.22.pdf
+50,2017A,F,P,May 22,FW,1,640000,640000,False,SHEET,8-_May_FY22_End_of_the_Month_Report_6-5-22.pdf
+50,2017A,G,P,Jun 21,FW,1,3200000,3200000,False,PACK,9-june-fy21-end-of-the-month-report.pdf
+50,2017A,I,P,Jun 22,FW,1,3200000,3200000,False,PACK,9-June_FY22_End_of_the_Month_Report_7-5-22.pdf
+50,2017A,I,P,Dec 22,FW,3200001,6400000,3200000,False,PACK,3-December_FY23_End_of_the_Month_Report_1.6.23.pdf

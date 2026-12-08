@@ -95,3 +95,47 @@ def test_online_lookup_url():
         'https://www.mycurrencycollection.com/reference/star-notes/lookup/1/1995/B00445778*'
     assert sn.online_lookup_url('B00445778*', '2017a').endswith('/1/2017A/B00445778*')
     assert sn.online_lookup_url('B00445778*', '') == sn.LOOKUP_BASE
+
+
+# ---- BEP report data: merge with local chart data, two-letter serials --------
+
+BEP_HEADER = ('denomination,series,district,prefix,month,facility,start,end,'
+              'quantity,gapped,usage,source\n')
+
+
+def _bep(tmp_path, denom, series, rows):
+    (tmp_path / f'bep_printings_{denom}_{series}.csv').write_text(
+        BEP_HEADER + ''.join(f'{denom},{series},{r}\n' for r in rows))
+    sn._load_printings.cache_clear()
+
+
+def test_bep_rows_win_and_local_rows_only_fill_pre_2002(tmp_path):
+    # Local chart: a 1999 Mar 00 printing (before the BEP reports) and an
+    # Oct 02 one the BEP report also has.
+    (tmp_path / 'printings_1_1999.csv').write_text(
+        HEADER + '1,1999,L,Mar 00,DC,1,3200000,3200000,False,\n'
+                 '1,1999,L,Oct 02,FW,12800001,19200000,6400000,False,\n')
+    _bep(tmp_path, '1', '1999', [
+        'L,,Oct 02,FW,12800001,19200000,6400000,False,PACK,bosrfrnp-oct02.pdf'])
+    runs = sn.district_runs('1999', 'L')
+    assert [(r.month, r.source) for r in runs] == [
+        ('Mar 00', ''), ('Oct 02', 'bosrfrnp-oct02.pdf'), ('Oct 02', 'bosrfrnp-oct02.pdf')]
+    assert sum(r.quantity for r in runs) == 9_600_000      # Oct 02 not double counted
+
+
+def test_two_letter_serials_match_on_series_letter(tmp_path):
+    _bep(tmp_path, '20', '2017', [
+        'E,N,Feb 19,DC,1,6400000,6400000,False,PACK,feb-fy19.pdf',
+        'E,M,Feb 19,DC,1,320000,320000,False,SHEET,feb-fy19.pdf'])
+    info = sn.lookup('NE01234567*', '2017', '20')
+    assert info and info.label_text() == '3.2M/6.4M Regular Run 1 of 2'
+    assert sn.lookup('E01234567*', '2017', '20') is None    # needs the series letter
+    assert sn.districts('2017', '20') == [('M', 'E'), ('N', 'E')]
+
+
+def test_one_letter_serials_ignore_the_bep_series_letter(tmp_path):
+    # 2020+ reports list a series letter even for $1; $1 serials don't carry one.
+    _bep(tmp_path, '1', '2021', ['D,Q,Jan 23,FW,1,500000,500000,False,SHEET,x.pdf'])
+    info = sn.lookup('D00012345*', '2021', '1')
+    assert info and info.label_text() == '500K/500K Sheets Run 1 of 1'
+    assert sn.lookup('QD00012345*', '2021', '1') is None

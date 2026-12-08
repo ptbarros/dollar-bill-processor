@@ -1,0 +1,11 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+2,2017A,B,P,Dec 21,FW,1,32000,32000,False,SHEET,3-_December_FY22_End_of_the_Month_Report_1-5-22.pdf
+2,2017A,B,P,Jul 24,FW,3200001,3360000,160000,False,SHEET,508-7-July_CY24_End_of_the_Month_Report_8-6-2024.pdf
+2,2017A,B,P,Jul 24,FW,6400001,9600000,3200000,False,PACK,508-7-July_CY24_End_of_the_Month_Report_8-6-2024.pdf
+2,2017A,C,P,Aug 19,FW,1,960000,960000,False,PACK,aug-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+2,2017A,C,P,Sep 19,FW,3200001,3280000,80000,False,SHEET,sep-fy19-federal-reserve-notes-printed-federal-reserve-notes.pdf
+2,2017A,I,P,Oct 24,FW,1,160000,160000,False,SHEET,10-Oct_CY24_End_of_the_Month_Report_11.6.24.pdf
+2,2017A,L,P,Nov 21,FW,1,160000,160000,False,SHEET,2-_November_FY22_End_of_the_Month_Report_12-3-21.pdf
+2,2017A,L,P,Nov 21,FW,3200001,4480000,1280000,False,PACK,2-_November_FY22_End_of_the_Month_Report_12-3-21.pdf
+2,2017A,L,P,Oct 23,FW,9600001,9664000,64000,False,SHEET,1-October_FY24_End_of_the_Month_Report_11-6-2023.pdf
+2,2017A,L,P,Oct 23,FW,12800001,13440000,640000,False,PACK,1-October_FY24_End_of_the_Month_Report_11-6-2023.pdf

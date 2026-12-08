@@ -1,0 +1,2 @@
+denomination,series,district,prefix,month,facility,start,end,quantity,gapped,usage,source
+10,2001,G,C,Sep 03,DC,1,640000,640000,False,PACK,bosrfrnp-sept03.pdf
