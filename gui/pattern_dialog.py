@@ -402,7 +402,7 @@ class PatternDialog(QDialog):
         splitter.addWidget(left_panel)
 
         # Right panel - Details and testing
-        right_panel = QGroupBox("Details & Testing")
+        right_panel = QGroupBox("Details && Testing")  # && = a literal & (single & is a shortcut marker)
         right_layout = QVBoxLayout(right_panel)
 
         # Pattern details

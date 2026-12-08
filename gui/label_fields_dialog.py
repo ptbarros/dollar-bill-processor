@@ -51,7 +51,10 @@ class _FieldRow(QFrame):
         top.addWidget(self.enable_chk)
 
         name = QLabel(FIELD_LABELS.get(field.var, field.var))
-        name.setFixedWidth(90)
+        # Same width on every row (columns line up), wide enough for the longest
+        # name, e.g. "Odds (out of 96M)" needed ~114px at 100%.
+        fm = name.fontMetrics()
+        name.setFixedWidth(max(90, max(fm.horizontalAdvance(t) for t in FIELD_LABELS.values()) + 12))
         name.setStyleSheet("font-weight: bold;")
         top.addWidget(name)
 
