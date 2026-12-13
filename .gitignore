@@ -61,7 +61,7 @@ corrections.yaml
 .session_recovery.json
 
 # Local Claude Code settings (machine-specific)
-.claude/settings.local.json
+.claude/settings.local.json*
 
 # Runtime debug log (see debug_logger.py) -- now under logs/ in dev
 debug_log.txt
