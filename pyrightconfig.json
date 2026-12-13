@@ -1,0 +1,30 @@
+{
+  "include": [
+    "dollar_detective",
+    "gui",
+    "tools",
+    "tests"
+  ],
+  "exclude": [
+    "**/venv",
+    "**/__pycache__",
+    "build",
+    "dist",
+    "installer",
+    "archive",
+    "canon",
+    "logs",
+    "reports",
+    "review",
+    "review_inbox",
+    "test_bills",
+    "test_low_runs",
+    "assets",
+    "docs",
+    "patterns"
+  ],
+  "venvPath": ".",
+  "venv": "venv",
+  "typeCheckingMode": "basic",
+  "reportMissingImports": "warning"
+}
