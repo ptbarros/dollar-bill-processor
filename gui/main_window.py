@@ -4320,12 +4320,8 @@ class MainWindow(QMainWindow):
         # Move/copy the fancy crops into <strap>/fancy_bills too.
         fancy_moved = 0
         subfolder = self.settings.processing.output_subfolder or "fancy_bills"
-        out = self.settings.ui.last_output_dir
-        cur_in = getattr(self, "_current_input_dir", None)
-        if not out and cur_in:
-            out = str(Path(cur_in) / subfolder)
-        output_dir = Path(out) if out else None
-        if output_dir and output_dir.exists():
+        output_dir = self._strap_output_dir()
+        if output_dir and output_dir.exists() and not self._is_general_folder(output_dir):
             fancy_items = list(output_dir.glob("*"))
             if fancy_items:
                 batch_fancy_dir = strap_dir / subfolder
@@ -4379,9 +4375,60 @@ class MainWindow(QMainWindow):
         dlog("FILE_STRAP.DONE", strap=str(strap_dir), bills=moved_count, fancy=fancy_moved)
         return strap_dir
 
+    def _strap_output_dir(self):
+        """The crop output folder File Strap sweeps into <strap>/fancy_bills."""
+        subfolder = self.settings.processing.output_subfolder or "fancy_bills"
+        out = self.settings.ui.last_output_dir
+        cur_in = getattr(self, "_current_input_dir", None)
+        if not out and cur_in:
+            out = str(Path(cur_in) / subfolder)
+        return Path(out) if out else None
+
+    @staticmethod
+    def _is_general_folder(path) -> bool:
+        """True for folders File Strap must never empty wholesale: the home
+        folder, a drive/filesystem root, or a standard personal folder directly
+        under home (Desktop, Documents, Pictures, Downloads, ...). Guards against
+        an output folder that was pointed somewhere general by mistake."""
+        try:
+            p = Path(path).resolve()
+            home = Path.home().resolve()
+        except OSError:
+            return True
+        if p == home or p.parent == p:
+            return True
+        return p.parent == home and p.name.lower() in {
+            "desktop", "documents", "pictures", "downloads", "videos", "music",
+            "onedrive", "dropbox"}
+
     def _on_archive_requested(self):
         """File Strap button clicked: file the current run as the next strap."""
         if not self.current_results:
+            return
+
+        # Say exactly what will move before moving anything.
+        from dollar_detective.resource_path import straps_dir
+        copy_mode = self.settings.processing.archive_copy_mode
+        n_files = len({r.get(k) for r in self.current_results
+                       for k in ("front_file", "back_file") if r.get(k)})
+        out_dir = self._strap_output_dir()
+        n_out = 0
+        out_line = ""
+        if out_dir and out_dir.exists():
+            if self._is_general_folder(out_dir):
+                out_line = (f"\n\nThe crop output folder ({out_dir}) looks like a general "
+                            "folder, so its contents will be left where they are.")
+            else:
+                n_out = sum(1 for _ in out_dir.glob("*"))
+                if n_out:
+                    out_line = f"\n\nAlso {'copied' if copy_mode else 'moved'}: everything in\n{out_dir}\n({n_out} item(s))."
+        verb = "Copy" if copy_mode else "Move"
+        if QMessageBox.question(
+                self, "File Strap",
+                f"{verb} this run's {n_files} scan file(s) into the next strap folder "
+                f"under\n{straps_dir()}?{out_line}",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Yes) != QMessageBox.StandardButton.Yes:
             return
 
         self._archive_manual_batch()

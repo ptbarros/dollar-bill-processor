@@ -41,10 +41,11 @@ class BackupDialog(QDialog):
             box_l.addWidget(cb)
         layout.addWidget(box)
 
-        self._keys = QCheckBox("Include saved AI API keys")
-        self._keys.setChecked(True)
-        self._keys.setToolTip("Your Anthropic/OpenAI keys live in settings. "
-                              "Uncheck to leave them out of the backup file.")
+        self._keys = QCheckBox("Include saved AI API keys and the Send to Paul group code")
+        self._keys.setChecked(False)
+        self._keys.setToolTip("Off by default, so a backup file you copy or share "
+                              "doesn't carry your keys. Tick it if this backup is "
+                              "only for moving to your own new computer.")
         layout.addWidget(self._keys)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)

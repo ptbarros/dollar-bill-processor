@@ -12,6 +12,10 @@ from pathlib import Path
 # Ensure we can import from the gui package
 sys.path.insert(0, str(Path(__file__).parent))
 
+# No third-party telemetry: ultralytics (CUDA edition / torch path) otherwise
+# sends anonymous usage analytics. Set before anything can import it.
+os.environ.setdefault("YOLO_OFFLINE", "true")
+
 
 def check_dependencies():
     """Check that required dependencies are installed / importable.

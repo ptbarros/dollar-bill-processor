@@ -138,6 +138,9 @@ def create_backup(dest_zip, categories: Optional[Iterable[str]] = None,
                                 for k in list(ai):
                                     if "key" in k.lower():
                                         ai[k] = ""
+                            ui = data.get("ui")
+                            if isinstance(ui, dict) and "report_group_code" in ui:
+                                ui["report_group_code"] = ""
                             zf.writestr("data/user_settings.yaml",
                                         yaml.safe_dump(data, sort_keys=False))
                         files.append("user_settings.yaml")
