@@ -54,11 +54,6 @@ HARD_SKIP = {"GAS_PUMP", "SEAL_SHIFT", "DUPLICATE_SN", "STAR", "HIGH_SERIAL"}
 # Lua tokens that mark a pattern as date-relative (its count shifts with "today").
 DATE_TOKENS = ("current_year", "current_month", "current_day")
 
-# Lua wrapper: define the pattern's match(), capture it in a LOCAL (so each
-# pattern's closure calls ITS OWN match, not whatever global `match` was defined
-# last), then return a closure yielding a plain boolean -- avoids per-call table
-# attribute access from Python.
-_WRAP = "\nlocal __m = match; return function(c) local r = __m(c); return (r and r.matched) and true or false end"
 
 
 # --- worker globals (populated by _init) ----------------------------------
@@ -70,30 +65,20 @@ _W_BUILD_CTX = None
 def _init(pattern_scripts):
     """Per-worker: build one LuaRuntime and compile every pattern's match once."""
     global _W_NAMES, _W_FNS, _W_BUILD_CTX
-    import lupa
+    from dollar_detective.pattern_sandbox import PatternSandbox
 
-    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    # Load the helper library as globals (patterns call is_ladder/is_palindrome/
-    # find_runs/... as globals, and log() as a no-op when not debugging).
-    lua.execute("function log(...) end")
+    # Same sandbox as live matching (one per worker; each pattern gets its own
+    # env inside it), so this tool never runs pattern code unrestricted.
+    sandbox = PatternSandbox()
     helpers_path = PROJECT_ROOT / "patterns" / "lib" / "helpers.lua"
     if helpers_path.exists():
-        lua.execute(helpers_path.read_text(encoding="utf-8"))
-    # Build the ctx table entirely in Lua so no Python->Lua table conversion
-    # happens per serial.
-    _W_BUILD_CTX = lua.eval(
-        "function(n)"
-        "  local s = string.format('%08d', n)"
-        "  local dl = {}"
-        "  for i=1,8 do dl[i] = tonumber(string.sub(s,i,i)) end"
-        "  return {digits=s, full_serial=s, digit_list=dl, metadata={}}"
-        "end"
-    )
+        sandbox.load_helpers(helpers_path.read_text(encoding="utf-8"))
+    _W_BUILD_CTX = sandbox.make_ctx_builder()
     _W_NAMES = []
     _W_FNS = []
     for name, script in pattern_scripts:
         try:
-            fn = lua.execute(script + _WRAP)
+            fn = sandbox.compile_bool(script)
         except Exception as e:  # pragma: no cover - surfaced at load time in main
             raise RuntimeError(f"failed to compile pattern {name}: {e}")
         _W_NAMES.append(name)

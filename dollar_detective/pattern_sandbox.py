@@ -66,6 +66,12 @@ class PatternSandbox:
     # per-hook overhead is negligible for legitimate patterns.
     INSTRUCTION_CHECK_INTERVAL = 50_000
 
+    # Extra Lua memory a single run may allocate (on top of what is already in
+    # use, e.g. a large DataFile table) before it is stopped. Real patterns use
+    # kilobytes; this only exists so a hostile pattern doing
+    # string.rep('x', 1e9) can't freeze the machine.
+    MAX_RUN_MEMORY = 128 * 1024 * 1024
+
     # Safe Lua standard library functions
     SAFE_GLOBALS = {
         # Basic functions
@@ -122,10 +128,17 @@ class PatternSandbox:
                     "Install with: pip install lupa"
                 )
 
-            # Create Lua runtime with attribute filter for additional safety
+            # register_eval/register_builtins=False: no `python.eval` or
+            # `python.builtins` bridge in the Lua state at all, so even a bug
+            # that let code run outside sandbox_env could not reach Python.
+            # max_memory=0 turns on memory accounting (unlimited until a run
+            # sets its own cap via set_max_memory; see execute()).
             self._lua = LuaRuntime(
                 unpack_returned_tuples=True,
-                attribute_filter=self._attribute_filter
+                attribute_filter=self._attribute_filter,
+                register_eval=False,
+                register_builtins=False,
+                max_memory=0,
             )
 
             # Set up sandboxed environment
@@ -147,6 +160,36 @@ class PatternSandbox:
 
         # Create a restricted environment table
         lua.execute("""
+            -- Nothing in this runtime needs the lupa `python` helper table;
+            -- drop it so there is no Python handle anywhere in Lua.
+            python = nil
+
+            -- Instruction watchdog state, shared by run_sandboxed and the
+            -- sandbox's pcall/xpcall wrappers. These are locals of this master
+            -- chunk: the user script (which runs in sandbox_env, no `debug`)
+            -- can neither see nor reset them.
+            local __budget, __limit, __interval = 0, 2000000, 50000
+            local __tripped = false
+            local LIMIT_MSG = "__INSTRUCTION_LIMIT__"
+            local raw_pcall, raw_xpcall, raw_error = pcall, xpcall, error
+            local pack, unpack_ = table.pack, table.unpack
+
+            local function __hook()
+                __budget = __budget + __interval
+                if __budget > __limit then
+                    __tripped = true
+                    raw_error(LIMIT_MSG, 0)
+                end
+            end
+            function __arm(limit, interval)
+                __limit = limit or 2000000
+                __interval = interval or 50000
+                __budget = 0
+                __tripped = false
+                debug.sethook(__hook, "", __interval)
+            end
+            function __disarm() debug.sethook() end
+
             -- Create sandboxed environment
             sandbox_env = {}
 
@@ -156,8 +199,23 @@ class PatternSandbox:
             sandbox_env.ipairs = ipairs
             sandbox_env.pairs = pairs
             sandbox_env.next = next
-            sandbox_env.pcall = pcall
-            sandbox_env.xpcall = xpcall
+            -- pcall/xpcall that cannot swallow the watchdog: once the
+            -- instruction limit has tripped, any protected call re-raises it,
+            -- so `while true do pcall(function() while true do end end) end`
+            -- still stops instead of looping forever.
+            sandbox_env.pcall = function(f, ...)
+                local r = pack(raw_pcall(f, ...))
+                if __tripped then raw_error(LIMIT_MSG, 0) end
+                return unpack_(r, 1, r.n)
+            end
+            sandbox_env.xpcall = function(f, handler, ...)
+                local r = pack(raw_xpcall(f, function(e)
+                    if __tripped then return e end
+                    return handler(e)
+                end, ...))
+                if __tripped then raw_error(LIMIT_MSG, 0) end
+                return unpack_(r, 1, r.n)
+            end
             sandbox_env.select = select
             sandbox_env.tonumber = tonumber
             sandbox_env.tostring = tostring
@@ -223,37 +281,98 @@ class PatternSandbox:
                 end
             end
 
+            -- Shared tables in sandbox_env (string, math, table, and any tables
+            -- helpers.lua defines such as COLORS) are handed to each run as a
+            -- fresh shallow copy, so one pattern assigning e.g.
+            -- `string.find = ...` can't change what every later pattern sees.
+            -- Helper functions keep using the pristine originals in sandbox_env.
+            local __table_keys = {}
+            function __refresh_table_keys()
+                __table_keys = {}
+                for k, v in pairs(sandbox_env) do
+                    if type(v) == "table" then __table_keys[#__table_keys + 1] = k end
+                end
+            end
+            local function __fresh_env()
+                local env = setmetatable({}, {__index = sandbox_env})
+                for i = 1, #__table_keys do
+                    local k = __table_keys[i]
+                    local copy = {}
+                    for kk, vv in pairs(sandbox_env[k]) do copy[kk] = vv end
+                    env[k] = copy
+                end
+                return env
+            end
+            __refresh_table_keys()
+
+            -- Compile-only syntax check. The code arrives as a Lua string
+            -- value and is never pasted into Lua source, so its text cannot
+            -- break out of anything.
+            function __check_syntax(code)
+                local fn, err = load(code, "pattern", "t", {})
+                if fn then return true, nil end
+                return false, err
+            end
+
+            -- Load helpers.lua into sandbox_env (same rules as a pattern:
+            -- text only, sandbox globals only, watchdog armed).
+            function __load_helpers(code, inst_limit, check_interval)
+                local fn, err = load(code, "helpers", "t", sandbox_env)
+                if not fn then return false, tostring(err) end
+                __arm(inst_limit, check_interval)
+                local ok, e = raw_pcall(fn)
+                __disarm()
+                __refresh_table_keys()
+                if not ok then return false, tostring(e) end
+                return true, nil
+            end
+
+            -- Compile a pattern once for a tight loop (odds sweep): returns
+            -- a function(ctx) -> bool that runs match() in a sandboxed env
+            -- with the watchdog re-armed per call. Same restrictions as
+            -- run_sandboxed, minus the per-call env rebuild.
+            function __compile_bool(code, inst_limit, check_interval)
+                local env = __fresh_env()
+                env.log = function(...) end
+                local fn, err = load(code, "pattern", "t", env)
+                if not fn then return nil, "Syntax error: " .. tostring(err) end
+                __arm(inst_limit, check_interval)
+                local ok, e = raw_pcall(fn)
+                __disarm()
+                if not ok then
+                    if __tripped then return nil, "Pattern stopped: it ran too long" end
+                    return nil, "Load error: " .. tostring(e)
+                end
+                local m = env.match
+                if type(m) ~= "function" then
+                    return nil, "Pattern must define a match(ctx) function"
+                end
+                local wrapped = function(c)
+                    __arm(inst_limit, check_interval)
+                    local ok2, r = raw_pcall(m, c)
+                    __disarm()
+                    if not ok2 then
+                        if __tripped then raw_error("Pattern stopped: it ran too long", 0) end
+                        raw_error(r, 0)
+                    end
+                    return (type(r) == "table" and r.matched) and true or false
+                end
+                return wrapped, nil
+            end
+
             -- Helper to run code in sandbox
             function run_sandboxed(code, ctx, debug_enabled, inst_limit, check_interval)
-                -- Instruction watchdog. run_sandboxed runs in the master
-                -- context (it has `debug`); the user script runs in sandbox_env
-                -- which does NOT, so the script cannot disarm this hook. When a
-                -- run exceeds inst_limit VM instructions the hook raises a
-                -- tagged error that we turn into a friendly "ran too long"
-                -- message. The hook stays armed after tripping (it does not
-                -- clear itself) so a loop that swallows the error via its own
-                -- pcall keeps getting interrupted rather than running free.
-                inst_limit = inst_limit or 2000000
-                check_interval = check_interval or 50000
-                local __budget = 0
-                local function __arm()
-                    __budget = 0
-                    debug.sethook(function()
-                        __budget = __budget + check_interval
-                        if __budget > inst_limit then
-                            error("__INSTRUCTION_LIMIT__", 0)
-                        end
-                    end, "", check_interval)
-                end
-                local function __disarm() debug.sethook() end
+                -- Instruction watchdog: see __arm/__hook above. run_sandboxed
+                -- runs in the master context (it has `debug`); the user script
+                -- runs in an env without it, so it cannot disarm the hook, and
+                -- the sandbox pcall/xpcall re-raise once the limit trips.
                 local function __is_limit(msg)
-                    return type(msg) == "string"
-                        and msg:find("__INSTRUCTION_LIMIT__", 1, true) ~= nil
+                    return __tripped or (type(msg) == "string"
+                        and msg:find("__INSTRUCTION_LIMIT__", 1, true) ~= nil)
                 end
 
                 -- Create fresh environment for this execution
-                local env = {}
-                setmetatable(env, {__index = sandbox_env})
+                local env = __fresh_env()
 
                 -- Inject context
                 env.ctx = ctx
@@ -283,8 +402,8 @@ class PatternSandbox:
                 end
 
                 -- Execute to define the match function (chunk body could loop)
-                __arm()
-                local ok, result = pcall(fn)
+                __arm(inst_limit, check_interval)
+                local ok, result = raw_pcall(fn)
                 __disarm()
                 if not ok then
                     if __is_limit(result) then
@@ -298,8 +417,8 @@ class PatternSandbox:
                     return {success = false, error = "Pattern must define a match(ctx) function", debug_log = debug_log}
                 end
 
-                __arm()
-                ok, result = pcall(env.match, ctx)
+                __arm(inst_limit, check_interval)
+                ok, result = raw_pcall(env.match, ctx)
                 __disarm()
                 if not ok then
                     if __is_limit(result) then
@@ -332,19 +451,41 @@ class PatternSandbox:
         lua = self._get_lua()
 
         try:
-            # Load helpers into the sandbox_env
-            lua.execute(f"""
-                local helpers_fn, err = load([=[{helpers_code}]=], "helpers", "t", sandbox_env)
-                if helpers_fn then
-                    helpers_fn()
-                else
-                    error("Failed to load helpers: " .. tostring(err))
-                end
-            """)
+            ok, err = lua.globals()['__load_helpers'](
+                helpers_code, self.instruction_limit, self.check_interval)
+            if not ok:
+                return False
             self._helpers_loaded = True
             return True
-        except Exception as e:
+        except Exception:
             return False
+
+    def compile_bool(self, script: str):
+        """Compile `script` once and return a Python-callable f(lua_ctx) -> bool
+        that runs its match() inside this sandbox (watchdog armed per call).
+
+        For tight loops such as the exact-odds sweep, where execute()'s per-call
+        conversion would be far too slow. Raises RuntimeError on a load error.
+        Use make_ctx_builder() for the matching ctx factory."""
+        lua = self._get_lua()
+        fn, err = lua.globals()['__compile_bool'](
+            script, self.instruction_limit, self.check_interval)
+        if fn is None:
+            raise RuntimeError(str(err))
+        self._lua.set_max_memory(self.MAX_RUN_MEMORY, total=False)
+        return fn
+
+    def make_ctx_builder(self):
+        """A Lua function(n) -> ctx table for serial number n (digits only,
+        empty metadata), built in this sandbox's runtime."""
+        return self._get_lua().eval(
+            "function(n)"
+            "  local s = string.format('%08d', n)"
+            "  local dl = {}"
+            "  for i=1,8 do dl[i] = tonumber(string.sub(s,i,i)) end"
+            "  return {digits=s, full_serial=s, digit_list=dl, metadata={}}"
+            "end"
+        )
 
     def execute(self, script: str, ctx: dict, debug: bool = False) -> LuaExecutionResult:
         """
@@ -368,8 +509,12 @@ class PatternSandbox:
                 error=str(e)
             )
 
-        # Convert Python ctx to Lua-friendly format
+        # Convert Python ctx to Lua-friendly format. Conversion (e.g. a large
+        # DataFile table, built once and cached) runs uncapped; only the
+        # pattern's own run is held to MAX_RUN_MEMORY on top of that.
+        lua.set_max_memory(0)
         lua_ctx = self._python_to_lua(ctx)
+        lua.set_max_memory(self.MAX_RUN_MEMORY, total=False)
 
         try:
             # Get the sandboxed runner
@@ -597,20 +742,12 @@ class PatternSandbox:
         try:
             lua = self._get_lua()
 
-            # Try to load (compile) the script
-            result = lua.execute(f"""
-                local fn, err = load([=[{script}]=], "pattern", "t", sandbox_env)
-                if fn then
-                    return true, nil
-                else
-                    return false, err
-                end
-            """)
-
-            if result[0]:
+            # Compile only. The script is passed as a value, never formatted
+            # into Lua source (that let a script containing `]=]` escape).
+            ok, err = lua.globals()['__check_syntax'](script)
+            if ok:
                 return (True, None)
-            else:
-                return (False, str(result[1]))
+            return (False, str(err))
 
         except Exception as e:
             return (False, str(e))

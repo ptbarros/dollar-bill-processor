@@ -22,11 +22,6 @@ from typing import Optional
 
 RANGE_MAX = 96_000_000  # printed serial range [1, 96M]; top ~4M of a 10^8 block unprinted
 
-# Same wrapper tools/compute_rarity.py uses: capture match() in a local and
-# return a closure yielding a plain bool (avoids per-call table access).
-_WRAP = ("\nlocal __m = match; return function(c) local r = __m(c); "
-         "return (r and r.matched) and true or false end")
-
 _DATE_TOKENS = ("current_year", "current_month", "current_day")
 
 
@@ -47,23 +42,20 @@ def _compile(script: str, helpers_path: Optional[Path]):
 
     match_fn(ctx) -> bool; build_ctx(n) -> a Lua ctx table for serial n. Shared
     by the sampled estimate and the exact sweep so they agree bit-for-bit."""
-    import lupa
-    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-    lua.execute("function log(...) end")
+    # Runs inside the same PatternSandbox as live matching (whitelisted
+    # globals, instruction watchdog, memory cap, no Python bridge). This used to
+    # be a plain LuaRuntime with the full standard library, which meant saving a
+    # shared pattern could run arbitrary code during the odds sweep.
+    from dollar_detective.pattern_sandbox import PatternSandbox
+    sandbox = PatternSandbox()
     if helpers_path is None:
         from dollar_detective.resource_path import app_base
         helpers_path = app_base() / "patterns" / "lib" / "helpers.lua"
     if helpers_path and Path(helpers_path).exists():
-        lua.execute(Path(helpers_path).read_text(encoding="utf-8"))
-    fn = lua.execute(script + _WRAP)
-    build = lua.eval(
-        "function(n)"
-        "  local s = string.format('%08d', n)"
-        "  local dl = {}"
-        "  for i=1,8 do dl[i] = tonumber(string.sub(s,i,i)) end"
-        "  return {digits=s, full_serial=s, digit_list=dl, metadata={}}"
-        "end"
-    )
+        if not sandbox.load_helpers(Path(helpers_path).read_text(encoding="utf-8")):
+            raise RuntimeError("couldn't load helpers.lua")
+    fn = sandbox.compile_bool(script)
+    build = sandbox.make_ctx_builder()
     return fn, build
 
 
