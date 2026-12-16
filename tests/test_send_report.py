@@ -217,3 +217,33 @@ def test_review_log_formulas_defused_and_csv_intact(tmp_path):
     assert rows[0][2] == "note"
     assert rows[1][2].startswith("'=")                           # formula defused
     assert rows[2][2] == 'Radar, but the "4s" are odd\nsecond line'   # commas/quotes/newline intact
+
+
+def test_describe_report_lists_every_file(tmp_path):
+    logs, st, bill = _files(tmp_path)
+    out = tmp_path / "r.zip"
+    sr.build_report(out, sender="Kelly", note="hi", log_paths=[logs / "debug_log.txt"],
+                    settings_path=st, bills=[bill], system={"os": "x"}, scrub=SCRUB)
+    entries = {e["name"]: e for e in sr.describe_report(out)}
+    assert set(entries) == set(zipfile.ZipFile(out).namelist())
+    assert entries["logs/debug_log.txt"]["kind"] == "text"
+    assert entries["settings/user_settings.yaml"]["kind"] == "text"
+    assert any(e["kind"] == "image" for e in entries.values())
+
+
+def test_prune_local_reports_only_old_app_files(tmp_path):
+    import os
+    import time
+    old = time.time() - 40 * 86400
+    keep_new = tmp_path / "report-20261201_000000.zip"
+    gone_zip = tmp_path / "report-20261001_000000.zip"
+    gone_png = tmp_path / "window-20261001_000000_000000.png"
+    not_ours = tmp_path / "my_own_notes.zip"
+    for f in (keep_new, gone_zip, gone_png, not_ours):
+        f.write_bytes(b"x")
+    for f in (gone_zip, gone_png, not_ours):
+        os.utime(f, (old, old))
+    assert sr.prune_local_reports(tmp_path) == 2
+    assert keep_new.exists() and not_ours.exists()
+    assert not gone_zip.exists() and not gone_png.exists()
+    assert sr.prune_local_reports(tmp_path / "missing") == 0

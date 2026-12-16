@@ -644,7 +644,11 @@ class ProcessingPanel(QWidget):
             "Organize scans the input folder and, in place, will:\n"
             "  • classify each image as front or back\n"
             "  • fix upside-down images and correct skew\n"
-            "  • rename files to Dollar_NNN.jpg (odd = front, even = back)\n\n"
+            "  • save each image as Dollar_NNN.jpg (odd = front, even = back)\n\n"
+            "Your original scan files are REPLACED: each image is re-saved as a "
+            "JPEG under its new name and the original file is deleted (PNG/TIFF "
+            "originals included). If you want to keep the untouched scans, copy "
+            "the folder first.\n\n"
             "Afterwards, processing runs faster because the verify and "
             "alignment steps can be skipped.\n\n"
             f"Folder:\n{input_dir}")

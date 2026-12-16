@@ -219,6 +219,48 @@ def build_report(dest: Path, *, sender: str, note: str,
     return manifest
 
 
+# --------------------------------------------------------------------------- #
+# Preview + local copies
+# --------------------------------------------------------------------------- #
+TEXT_EXTS = (".txt", ".json", ".yaml", ".yml", ".csv", ".log")
+REPORT_KEEP_DAYS = 30
+
+
+def describe_report(zip_path: Path) -> List[dict]:
+    """Every file inside a built report, for the "see what will be sent" view:
+    [{name, size, kind}] with kind "text", "image" or "other"."""
+    out = []
+    with zipfile.ZipFile(zip_path) as z:
+        for info in z.infolist():
+            if info.is_dir():
+                continue
+            ext = Path(info.filename).suffix.lower()
+            kind = ("text" if ext in TEXT_EXTS or info.filename.endswith(".txt.1")
+                    else "image" if ext in SCREENSHOT_EXTS + REVIEW_IMAGE_EXTS
+                    else "other")
+            out.append({"name": info.filename, "size": info.file_size, "kind": kind})
+    return out
+
+
+def prune_local_reports(reports_dir: Optional[Path], keep_days: int = REPORT_KEEP_DAYS) -> int:
+    """Delete the app's own local report copies (report-*.zip, window-*.png)
+    older than `keep_days`, so scans and logs don't pile up there forever.
+    Only touches files with those app-made names. Returns how many it removed."""
+    if not reports_dir or not Path(reports_dir).is_dir():
+        return 0
+    cutoff = datetime.now().timestamp() - keep_days * 86400
+    n = 0
+    for pat in ("report-*.zip", "window-*.png"):
+        for f in Path(reports_dir).glob(pat):
+            try:
+                if f.is_file() and f.stat().st_mtime < cutoff:
+                    f.unlink()
+                    n += 1
+            except OSError:
+                pass
+    return n
+
+
 def review_count(review_folder: Optional[Path]) -> int:
     """How many bills are waiting in the Save-for-Review folder (log rows)."""
     log = Path(review_folder) / REVIEW_LOG if review_folder else None

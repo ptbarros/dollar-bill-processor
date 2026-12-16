@@ -239,5 +239,9 @@ def load_detector(yolo_model_path, use_gpu=False, onnx_path=None):
         except Exception as e:  # onnxruntime missing / bad model -> fall back
             print(f"  ONNX backend unavailable ({type(e).__name__}: {e}); using torch.")
 
+    # Ultralytics sends anonymous usage analytics (Google Analytics) and does
+    # DNS "am I online" probes unless told it is offline. This app never wants
+    # either: the model is local. Must be set before ultralytics is imported.
+    os.environ.setdefault("YOLO_OFFLINE", "true")
     from ultralytics import YOLO
     return YOLO(str(pt_path)), False
