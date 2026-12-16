@@ -280,8 +280,14 @@ class PatternDialog(QDialog):
         self.odds_bar_cancel = QPushButton("Cancel")
         self.odds_bar_cancel.clicked.connect(self._cancel_exact_odds)
         _ob.addWidget(self.odds_bar_cancel)
+        # Style only the bar itself (an unscoped "QWidget {...}" also boxed the
+        # label and Cancel button), and never let it grow taller than its text:
+        # it used to soak up spare dialog height and shove the list down.
+        self.odds_bar.setObjectName("oddsBar")
+        self.odds_bar.setAttribute(Qt.WA_StyledBackground, True)
         self.odds_bar.setStyleSheet(
-            "QWidget { background:#e6f0f7; border:1px solid #a9ccea; border-radius:4px; }")
+            "#oddsBar { background:#e6f0f7; border:1px solid #a9ccea; border-radius:4px; }")
+        self.odds_bar.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         self.odds_bar.hide()
         layout.addWidget(self.odds_bar)
 
@@ -712,7 +718,7 @@ class PatternDialog(QDialog):
         # Set splitter sizes
         splitter.setSizes([400, 400])
 
-        layout.addWidget(splitter)
+        layout.addWidget(splitter, 1)
 
         # Buttons
         button_box = QDialogButtonBox(

@@ -185,6 +185,18 @@ def _sanitize_library_name(name: str) -> str:
     return name or "Imported"
 
 
+def _avoid_reserved_library(engine, lib: str) -> str:
+    """Never import into a reserved/built-in folder (lib, data, core, ...): a
+    bundle named "lib" could otherwise overwrite helpers.lua when the patterns
+    tree is writable (running from source). Case-insensitive, for Windows."""
+    reserved = {n.lower() for n in getattr(engine, "_NON_LIBRARY_DIRS", ())}
+    try:
+        reserved |= {n.lower() for n in engine.shipped_library_names()}
+    except Exception:
+        pass
+    return f"{lib} (imported)" if lib.lower() in reserved else lib
+
+
 def import_bundle(engine, bundle_path, overwrite=False, library_name=None) -> dict:
     """Extract a bundle's patterns + data files into a NAMED add-on library folder
     under the user-data tree, so it shows as its own group and can be removed as
@@ -197,8 +209,8 @@ def import_bundle(engine, bundle_path, overwrite=False, library_name=None) -> di
     errors, data_files, library (the folder used), pattern_labels, pattern_aka."""
     manifest = read_manifest(bundle_path)
 
-    lib = _sanitize_library_name(
-        library_name or manifest.get("library") or Path(bundle_path).stem)
+    lib = _avoid_reserved_library(engine, _sanitize_library_name(
+        library_name or manifest.get("library") or Path(bundle_path).stem))
     root = Path(engine.user_libraries_root())
     dest = root / lib
     dest.mkdir(parents=True, exist_ok=True)

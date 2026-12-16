@@ -240,11 +240,17 @@ def restore_backup(zip_path, categories: Optional[Iterable[str]] = None, *,
                     report[cat] = "replaced"
                 elif cat == "patterns":
                     pdir.mkdir(parents=True, exist_ok=True)
+                    proot = pdir.resolve()
                     n = 0
                     for name in zf.namelist():
                         if name.startswith("data/patterns/user/") and not name.endswith("/"):
                             rel = name[len("data/patterns/user/"):]
-                            out = pdir / rel
+                            out = (pdir / rel).resolve()
+                            # Zip-slip guard: a crafted backup with ../ or an
+                            # absolute path in an entry name must not write
+                            # outside the patterns folder.
+                            if not out.is_relative_to(proot):
+                                continue
                             out.parent.mkdir(parents=True, exist_ok=True)
                             out.write_bytes(zf.read(name))
                             n += 1

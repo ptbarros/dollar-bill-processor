@@ -676,6 +676,20 @@ class PatternEngineV3:
         else:
             file_path = lua_file_path.parent / data_file
 
+        # Containment: a DataFile must live beside its pattern or in the shared
+        # patterns/data folder. Without this, a shared pattern could name an
+        # absolute or ../ path and read any .csv/.json on the machine into its
+        # match message.
+        try:
+            resolved = file_path.resolve()
+            allowed = (lua_file_path.parent.resolve(),
+                       (self.patterns_dir / 'data').resolve())
+            if not any(resolved.is_relative_to(root) for root in allowed):
+                print(f"Warning: Data file outside the pattern folder, ignored: {data_file}")
+                return None, None
+        except (OSError, ValueError):
+            return None, None
+
         if not file_path.exists():
             print(f"Warning: Data file not found: {file_path}")
             return None, None
