@@ -332,6 +332,11 @@ yourself. The software is provided **as-is, with no warranty**.
   [RapidOCR](https://github.com/RapidAI/RapidOCR),
   [lupa/Lua](https://github.com/scoder/lupa), and
   [Anthropic's Claude](https://www.anthropic.com/) (which wrote the code).
+- **Star-note and low-run data:** the Bureau of Engraving and Printing's
+  [monthly production reports](https://www.bep.gov/currency/production-figures/monthly-production-reports),
+  and the serial and star-note charts at
+  [USPaperMoney.io](https://www.uspapermoney.io/), whose owner generously invites
+  reuse. Thank you.
 
 ---
 

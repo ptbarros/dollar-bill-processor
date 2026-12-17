@@ -26,10 +26,10 @@ Data, one row per monthly star printing:
   government data, committed and shipped). Built by tools/fetch_bep_reports.py
   + tools/parse_bep_reports.py. Gives facility (DC/FW) and usage (SHEET/PACK)
   for every printing.
-* patterns/data/star_notes/printings_<denom>_<series>.csv -- optional, LOCAL
-  only (gitignored): uspapermoney.io's chart via tools/parse_star_tables.py.
-  Used only for printings before Oct 2002, which the BEP reports don't cover
-  (series 1993/1995, early 1999). Not shipped without their permission.
+* patterns/data/star_notes/printings_<denom>_<series>.csv -- uspapermoney.io's
+  star-note charts via tools/parse_star_tables.py (committed and shipped; the
+  site invites reuse, see SOURCES.md there). Used only for printings before
+  Oct 2002, which the BEP reports don't cover (series 1993/1995, early 1999).
 * extra printings, added BY HAND: printings the BEP reports leave out (some
   months' reports simply omit them, e.g. 2013 B Oct/Nov 2014) and "est" runs
   known only from notes collectors have found. One shipped file,
@@ -116,7 +116,7 @@ class Run:
     facility: str      # 'DC' / 'FW' / ''
     usage: str         # 'SHEET' / 'PACK' / ''
     gapped: bool       # pre-Sep-1995: serials spread with gaps through the block
-    source: str = ''   # BEP report file name, or '' for the local chart data
+    source: str = ''   # BEP report file name, or '' for the uspapermoney chart data
     kind: str = ''     # '' = from a data file; 'missing' / 'est' = added by hand
     note: str = ''     # where a hand-added figure came from
 
