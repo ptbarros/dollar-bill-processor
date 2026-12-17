@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verify Us Yourself — Dollar Detective</title>
+<meta name="description" content="Every network connection Dollar Detective makes, every file it touches, how its pattern sandbox works, and what isn't fixed yet, each with a way to check it yourself.">
+<link rel="icon" type="image/png" href="icon.png">
+<!-- RELEASE: before publishing, replace every "vNEXT" below with the release tag
+     this page was checked against, and re-run every check command on that tag. -->
+<style>
+  :root{
+    --bg:#f7f8f6; --surface:#ffffff; --surface-2:#eef1ec; --border:#d9ded4;
+    --text:#1c231a; --muted:#5c6657; --brand:#1f7a3d; --brand-2:#2fa15a;
+    --brand-ink:#ffffff; --accent:#c98a1a; --warn:#b5462b;
+    --shadow:0 1px 3px rgba(20,30,15,.08),0 8px 24px rgba(20,30,15,.06);
+    --radius:14px; --maxw:880px;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#12160f; --surface:#1a1f16; --surface-2:#222820; --border:#333b2c;
+    --text:#e9eee4; --muted:#9aa691; --brand:#3fae62; --brand-2:#4cc274;
+    --brand-ink:#0c1108; --accent:#e0a63a; --warn:#e07a5c;
+    --shadow:0 1px 3px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand)} a:hover{text-decoration:underline}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 16px}
+  header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:60px;max-width:var(--maxw);margin:0 auto;padding:0 16px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+  .logo .mark{width:30px;height:30px;border-radius:7px;object-fit:contain;display:block}
+  .nav a{color:var(--muted);font-weight:600;font-size:14px}
+  .nav a:hover{color:var(--text);text-decoration:none}
+
+  h1{font-size:clamp(30px,5vw,42px);letter-spacing:-.02em;margin:36px 0 8px;text-align:center}
+  .lede{color:var(--muted);text-align:center;max-width:660px;margin:0 auto 8px}
+  .note{background:var(--surface-2);border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:10px;padding:12px 16px;color:var(--muted);font-size:14.5px;margin:24px 0}
+  .note b{color:var(--text)}
+  .toc{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 8px}
+  .toc a{font-size:13.5px;font-weight:600;padding:5px 12px;border:1px solid var(--border);border-radius:999px;
+    background:var(--surface);color:var(--text)}
+  .toc a:hover{text-decoration:none;border-color:var(--brand)}
+
+  section.card{scroll-margin-top:76px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:24px;margin:20px 0}
+  section.card h2{margin:0 0 6px;font-size:23px}
+  .sub{color:var(--muted);font-size:14.5px;margin:0 0 16px}
+  h3{font-size:15.5px;margin:22px 0 6px}
+  p{margin:8px 0}
+  ul,ol{padding-left:20px;color:var(--muted)} li{margin:5px 0} li b{color:var(--text)}
+
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+  th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--border)}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+  td:first-child{font-weight:600;color:var(--text);min-width:140px}
+  td{color:var(--muted)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+  .auto{background:var(--accent);color:#1c1406}
+  .click{background:var(--surface-2);border:1px solid var(--border);color:var(--text)}
+  .tablewrap{overflow-x:auto}
+
+  .gap{border-left:3px solid var(--warn);padding:2px 0 2px 14px;margin:14px 0}
+  .gap b{color:var(--text)}
+  .gap p{color:var(--muted);margin:3px 0}
+
+  pre{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;overflow-x:auto;margin:8px 0;white-space:pre-wrap}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+  pre code{color:var(--text)}
+  p code,li code,td code{background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text)}
+  .check{font-size:13px;color:var(--muted);margin:4px 0 0}
+  .check::before{content:"Check: ";font-weight:700;color:var(--text)}
+
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;font-weight:700;
+    font-size:14.5px;border:1px solid transparent;cursor:pointer;
+    background:linear-gradient(135deg,var(--brand),var(--brand-2));color:var(--brand-ink);box-shadow:var(--shadow)}
+  .btn:active{transform:translateY(1px)}
+  #copied{color:var(--brand);font-weight:600;font-size:14px;margin-left:10px;opacity:0;transition:opacity .2s}
+  footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font-size:14px;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <a class="logo" href="index.html" style="color:inherit"><img class="mark" src="icon.png" alt=""> Dollar&nbsp;Detective</a>
+    <a href="index.html">← Home</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Verify us yourself</h1>
+  <p class="lede">You're being asked to install a program on your computer, so don't just take our word that it's safe. This page lists every connection Dollar Detective makes, every file it changes and the weak spots we know about. Each claim comes with a way to check it in the <a href="https://github.com/ptbarros/dollar-bill-processor">public source code</a>.</p>
+
+  <div class="note">
+    <b>Written with AI, and we say so.</b> Dollar Detective is built by one collector working with an AI coding assistant (Anthropic's Claude). About 91% of the commits in the repository are marked as co-written by Claude. That's why this page exists: AI-written code deserves the same scrutiny as any other code, so we give you everything you need to check it, including <a href="#ask-your-ai">a prompt to hand to your own AI</a>.
+  </div>
+
+  <p class="lede" style="font-size:14px">Facts checked against release <b>vNEXT</b>. If the code changes, the checks below still work, so run them on whatever version you have.</p>
+
+  <nav class="toc">
+    <a href="#short">Short version</a>
+    <a href="#network">Network</a>
+    <a href="#files">Your files</a>
+    <a href="#sandbox">Pattern sandbox</a>
+    <a href="#builds">Builds</a>
+    <a href="#gaps">Not fixed yet</a>
+    <a href="#ask-your-ai">Ask your AI</a>
+  </nav>
+
+  <!-- SHORT VERSION -->
+  <section class="card" id="short">
+    <h2>The short version</h2>
+    <ul>
+      <li><b>It runs on your computer.</b> Your scans, results, ledger, settings and patterns stay on your machine. There's no account and no cloud processing.</li>
+      <li><b>One automatic connection:</b> at startup it asks GitHub whether there's a newer version. You can turn that off. Every other connection happens only when you click something.</li>
+      <li><b>No tracking or analytics.</b> The app has none of its own, and we switch off the analytics that come built into one of the libraries we use.</li>
+      <li><b>No admin rights.</b> It installs just for your user account. It adds no services, startup entries or system changes, and nothing keeps running after you close it.</li>
+      <li><b>Open source</b> (AGPL-3.0), and the installers are built by public GitHub Actions from that source.</li>
+      <li><b>Some things aren't fixed yet,</b> and we list them <a href="#gaps">below</a> instead of hoping you don't notice.</li>
+    </ul>
+  </section>
+
+  <!-- NETWORK -->
+  <section class="card" id="network">
+    <h2>Every network connection</h2>
+    <p class="sub">This is the complete list. <span class="tag auto">automatic</span> happens without a click; <span class="tag click">on click</span> happens only when you use that feature.</p>
+    <div class="tablewrap">
+    <table>
+      <tr><th>What</th><th>Where to</th><th>What is sent</th><th>How to turn it off</th></tr>
+      <tr><td>Update check <span class="tag auto">automatic</span></td>
+          <td>api.github.com (this project's releases list)</td>
+          <td>A plain request for the releases list. No ID, serials or data from your computer. GitHub sees your IP address, as with any website.</td>
+          <td>Settings → uncheck <i>"Check for updates on startup"</i></td></tr>
+      <tr><td>Download an update <span class="tag click">on click</span></td>
+          <td>github.com (release files)</td>
+          <td>Nothing. It just downloads the installer over HTTPS.</td>
+          <td>Don't click Update. See the <a href="#gaps">integrity-check gap</a>.</td></tr>
+      <tr><td>Help → Send to Paul <span class="tag click">on click</span></td>
+          <td>fancydetective.com (the developer's own server)</td>
+          <td>Only what you tick in the dialog. A <i>"See exactly what will be sent"</i> button shows the contents first. Your home folder path, account name and API keys are removed. Other folder names are kept. It needs a group code from the developer.</td>
+          <td>Don't use it.</td></tr>
+      <tr><td>AI pattern helpers <span class="tag click">on click</span></td>
+          <td>api.anthropic.com or api.openai.com</td>
+          <td>Your typed request (including any example serials you type), the pattern's script and its built-in example serials. It never sends bill images, your ledger or your scan results. It only works with <i>your own</i> API key.</td>
+          <td>Leave the AI key fields in Settings blank (the AI features are then greyed out).</td></tr>
+      <tr><td>Star-note online lookup <span class="tag click">on click</span></td>
+          <td>Opens mycurrencycollection.com in your browser</td>
+          <td><b>The star note's serial number is part of the web address</b>, so that site sees it.</td>
+          <td>Don't use the right-click lookup. The built-in star-note data works offline.</td></tr>
+      <tr><td>Help → User Guide <span class="tag click">on click</span></td>
+          <td>github.com, <i>only</i> if the built-in copy is missing</td>
+          <td>Nothing. It just opens a web page.</td>
+          <td>Not needed. The guide normally opens from your own disk.</td></tr>
+    </table>
+    </div>
+    <p>The text-recognition models are bundled with the app and never downloaded at run time.</p>
+    <h3>No hidden analytics</h3>
+    <p>The detection library we use (Ultralytics YOLO) sends usage analytics by default. We turn that off with <code>YOLO_OFFLINE=true</code> before it loads. The Insights report is a self-contained file: it loads no web fonts and no outside scripts.</p>
+    <p class="check">search the code for anything that opens a connection or a browser. This list should account for every match:</p>
+<pre><code>grep -rn "urlopen\|requests\.\|http\.client\|QNetworkAccessManager\|webbrowser\|openUrl\|anthropic\|openai" dollar_detective gui run_gui.py
+grep -rn YOLO_OFFLINE run_gui.py dollar_detective/yolo_backend.py
+grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
+    <p class="check">or watch it from outside: run the app with a firewall that logs connections (Little Snitch, Windows Firewall logging, OpenSnitch). With the update check off, a normal scan-and-review session should make no connections at all.</p>
+  </section>
+
+  <!-- FILES -->
+  <section class="card" id="files">
+    <h2>What it does on your computer</h2>
+    <h3>Install</h3>
+    <ul>
+      <li><b>Windows:</b> installs per user (<code>PrivilegesRequired=lowest</code>), so no admin prompt. It adds no services, scheduled tasks or PATH changes and doesn't start at login. Only the standard uninstall entry is added.</li>
+      <li><b>Nothing runs after you close it.</b> No background updater, no tray process.</li>
+    </ul>
+    <p class="check"><code>installer/DollarDetective.iss</code>: read the <code>[Run]</code>, <code>[Registry]</code> and <code>[Tasks]</code> sections (there is no <code>[Registry]</code> section).</p>
+
+    <h3>Where your data lives</h3>
+    <ul>
+      <li>Settings, patterns, corrections and the ledger live in one per-user folder: <code>%APPDATA%\DollarDetective</code> (Windows), <code>~/Library/Application Support/DollarDetective</code> (macOS) or <code>~/.config/DollarDetective</code> (Linux).</li>
+      <li>Scans and crops go only to the folders you choose.</li>
+    </ul>
+
+    <h3>Features that change your files (they ask first)</h3>
+    <ul>
+      <li><b>Organize Folder</b> renames, rotates and straightens your scans, re-saves them as JPEG and <b>deletes the originals</b> (including PNG/TIFF). The confirmation dialog says so. Keep a copy if your originals matter to you.</li>
+      <li><b>File Strap</b> moves a finished strap's files into your Straps folder. It asks for confirmation first and refuses to sweep a general-purpose folder.</li>
+      <li><b>Backups</b> (File → Backup) leave out your API keys and group code unless you choose to include them.</li>
+    </ul>
+
+    <h3>Imported files can't escape their folder</h3>
+    <ul>
+      <li>Shared pattern bundles (<code>.ddpat</code>) and backup restores can only write inside the app's own pattern and data folders. A file named something like <code>../../evil</code> is refused.</li>
+      <li>A pattern's data file (<code>DataFile:</code>) must sit next to the pattern or in the shared <code>patterns/data</code> folder. A pattern can't use it to read other files on your disk.</li>
+    </ul>
+    <p class="check"><code>grep -n "is_relative_to" dollar_detective/backup_manager.py dollar_detective/pattern_engine_v3.py</code></p>
+  </section>
+
+  <!-- SANDBOX -->
+  <section class="card" id="sandbox">
+    <h2>The pattern sandbox</h2>
+    <p class="sub">Patterns are small Lua scripts, and you can install other people's. So pattern code is treated as untrusted. This is the part of the app most worth scrutinizing.</p>
+    <ul>
+      <li><b>Allow-list only.</b> A pattern sees string, math and table functions, plus our helpers. It has no file, OS, network or module loading.</li>
+      <li><b>No way back into Python.</b> The Lua engine (lupa) starts with <code>register_eval=False</code> and <code>register_builtins=False</code>, and <code>python</code> is set to <code>nil</code>.</li>
+      <li><b>No Python objects reach a pattern.</b> Everything handed to a pattern is turned into plain Lua numbers, strings and tables first. Anything else is refused, not passed through. That also makes a known lupa weakness (CVE-2026-34444) unreachable here, because it needs a Python object to work on.</li>
+      <li><b>Only plain text code is loaded</b>, so precompiled Lua bytecode can't be smuggled in. Each run gets its own copies of the shared libraries, so one pattern can't tamper with what the next one sees.</li>
+      <li><b>Runaway limits:</b> an instruction-count watchdog that a pattern can't catch and ignore, and a 128 MB memory cap per run.</li>
+    </ul>
+    <p class="check">read <code>dollar_detective/pattern_sandbox.py</code> and run the regression tests, which include real escape attempts that must fail:</p>
+<pre><code>pip install -r requirements.txt pytest
+pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</code></pre>
+    <p>The sandbox has one known gap, a way to freeze the app (not to escape it). It's listed under <a href="#gaps">Not fixed yet</a>.</p>
+  </section>
+
+  <!-- BUILDS -->
+  <section class="card" id="builds">
+    <h2>How the installers are built</h2>
+    <ul>
+      <li>Release installers are built by <b>public GitHub Actions</b> from a version tag (<code>.github/workflows/build.yml</code>). Each run's log is public on the repo's Actions tab.</li>
+      <li><b>Two exceptions:</b> the v1.14.0 release and the v1.15.1 macOS <code>.dmg</code> were uploaded by hand, not built by CI.</li>
+      <li><b>Not code-signed.</b> A signing certificate is an expensive yearly cost for a free hobby project, so Windows and macOS warn on first launch. Only download from the <a href="https://github.com/ptbarros/dollar-bill-processor/releases">official Releases page</a>.</li>
+      <li><b>The detection model isn't secret.</b> The app ships a file called <code>detector.bin</code>. It's just <code>best.onnx</code> renamed, and both <code>best.onnx</code> and <code>best.pt</code> are in the public repo.</li>
+    </ul>
+  </section>
+
+  <!-- GAPS -->
+  <section class="card" id="gaps">
+    <h2>Not fixed yet</h2>
+    <p class="sub">Known weaknesses as of vNEXT, roughly most important first. When one is fixed, it comes off this list.</p>
+
+    <div class="gap"><b>Updates aren't integrity-checked.</b>
+      <p>The in-app updater downloads the installer from GitHub over HTTPS, but doesn't check a checksum or signature before running it. You're trusting GitHub and HTTPS. To be careful, download updates yourself from the Releases page.</p></div>
+
+    <div class="gap"><b>API keys are stored as plain text.</b>
+      <p>If you enter an Anthropic or OpenAI key, it's saved unencrypted in <code>user_settings.yaml</code> in your data folder. Anyone or anything that can read your files can read it. Use a key with a spending limit.</p></div>
+
+    <div class="gap"><b>A malicious pattern can freeze the app.</b>
+      <p>Some Lua text-search patterns can take an extremely long time inside a single built-in call, which the instruction watchdog can't interrupt. That hangs pattern matching until you force-quit. It can't read or change files. Only install patterns from people you trust.</p></div>
+
+    <div class="gap"><b>Imported zip files have no size limit.</b>
+      <p>A deliberately crafted <code>.ddpat</code> or backup file could expand to fill your disk. It can't write outside the app's folders (see above).</p></div>
+
+    <div class="gap"><b>Report scans keep their metadata.</b>
+      <p>Bill images attached to <i>Send to Paul</i> are sent unmodified, so any EXIF data your scanner wrote travels with them. Scanners rarely write anything personal, but phone photos can include location.</p></div>
+
+    <div class="gap"><b>Dependencies aren't pinned.</b>
+      <p>The build installs the newest allowed version of each library (<code>&gt;=</code> ranges, no lockfile), so two builds can contain different library versions.</p></div>
+
+    <div class="gap"><b>lupa 2.6 has an open CVE.</b>
+      <p>CVE-2026-34444 has no fixed lupa release. As described in the sandbox section, it needs a Python object inside Lua, and none ever reaches a pattern. A regression test enforces that.</p></div>
+
+    <div class="gap"><b>CI doesn't run the unit tests.</b>
+      <p>The build runs a self-test that starts the packaged app and checks it, but the <code>tests/</code> suite is run by hand before releases, not automatically.</p></div>
+
+    <p style="margin-top:18px">Found something we missed? Please <a href="https://github.com/ptbarros/dollar-bill-processor/security/advisories/new">report it privately</a> (see <a href="https://github.com/ptbarros/dollar-bill-processor/blob/main/SECURITY.md">SECURITY.md</a>).</p>
+  </section>
+
+  <!-- ASK YOUR AI -->
+  <section class="card" id="ask-your-ai">
+    <h2>Ask your own AI to check us</h2>
+    <p class="sub">Paste this into ChatGPT, Claude, Gemini or any assistant that can read GitHub. It asks for a skeptical audit, not a summary.</p>
+    <p><button class="btn" id="copybtn" type="button">Copy the prompt</button><span id="copied">Copied ✓</span></p>
+<pre id="prompt"><code>I'm deciding whether to install a desktop app called Dollar Detective. Its source code is public at https://github.com/ptbarros/dollar-bill-processor (check the latest release tag, not just main). Its makers published a list of security and privacy claims at https://dollardetective.online/verify.html.
+
+Please audit those claims against the actual code, as a skeptic. Do not trust the page, the README or code comments. Check the code itself.
+
+1. Network: find every place the program can make a network connection or open a web page (urllib, requests, http.client, sockets, Qt network classes, webbrowser, QDesktopServices.openUrl, AI SDKs, and any third-party library that phones home on its own). Is the page's list complete? What exactly is sent in each case?
+2. Telemetry: does any library it bundles send analytics, and is it actually switched off before that library loads?
+3. Files: what does it read, write, move or delete outside its own data folder? Can an imported .ddpat bundle, a backup zip or a pattern's DataFile write or read outside the folders the page names?
+4. Untrusted code: patterns are Lua scripts run through lupa in dollar_detective/pattern_sandbox.py. Try to find a way for a pattern to reach Python, the file system or the OS, or to change what other patterns see. Look especially at how scripts and data are passed into Lua.
+5. Installer and updater: check installer/DollarDetective.iss, the build workflow in .github/workflows/build.yml and dollar_detective/updater.py. Is anything installed or started that the page doesn't mention?
+6. Anything else: obfuscated code, shell commands built from user input, unsafe YAML/pickle loading, hard-coded secrets.
+
+For each claim on the page, say whether it is TRUE, FALSE or UNVERIFIABLE, and cite file and line. Then list anything risky that the page's "Not fixed yet" section fails to disclose. Be specific; don't give generic advice.</code></pre>
+    <p class="sub" style="margin-top:12px">If your assistant can't browse, download the source as a ZIP from GitHub and attach it, or point a coding assistant at a clone of the repository.</p>
+  </section>
+</main>
+
+<footer>
+  <a href="index.html">Home</a> ·
+  <a href="install.html">Download &amp; Install</a> ·
+  <a href="https://github.com/ptbarros/dollar-bill-processor">Source on GitHub</a> ·
+  <a href="https://github.com/ptbarros/dollar-bill-processor/blob/main/SECURITY.md">Report a security problem</a>
+</footer>
+
+<script>
+  // Copy the audit prompt. Runs locally; this page loads nothing from other sites.
+  document.getElementById('copybtn').addEventListener('click', function () {
+    var text = document.querySelector('#prompt code').textContent;
+    var done = function () {
+      var c = document.getElementById('copied');
+      c.style.opacity = 1; setTimeout(function () { c.style.opacity = 0; }, 1800);
+    };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
+      t.select(); document.execCommand('copy'); t.remove(); done();
+    }
+  });
+</script>
+</body>
+</html>
