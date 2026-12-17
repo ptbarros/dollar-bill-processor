@@ -9,7 +9,9 @@ What's included (each an independently selectable "category"):
                  overrides, rule tunings, custom patterns, colors, API keys)
     crop_config  config.yaml         (crop profiles / denomination)
     corrections  corrections.yaml    (hand-entered OCR fixes)
-    patterns     patterns/user/**    (.lua scripts + sibling DataFile CSVs)
+    patterns     patterns/user/**    (.lua scripts + sibling DataFile CSVs), plus
+                 every add-on library beside it (imported .ddpat bundles and
+                 libraries made with New Library) as patterns/libraries/<name>/**
     ledger       ledger.db           (per-bill history — snapshotted, WAL folded in)
 
 Deliberately excluded (regenerable or the user's own bulk files): session
@@ -53,7 +55,7 @@ CATEGORY_LABELS = {
     "settings": "Settings & preferences",
     "crop_config": "Crop profiles",
     "corrections": "OCR corrections",
-    "patterns": "User patterns",
+    "patterns": "User patterns & libraries",
     "ledger": "Bill ledger (history)",
 }
 
@@ -85,7 +87,29 @@ def _patterns_dir(data_dir=None) -> Path:
     under user_data_dir() when frozen, else patterns/user/ in the source tree."""
     if getattr(sys, "frozen", False):
         return _data_dir(data_dir) / "patterns" / "user"
-    return Path(__file__).resolve().parent / "patterns" / "user"
+    # This file is dollar_detective/backup_manager.py; patterns/ is at the repo root.
+    return Path(__file__).resolve().parent.parent / "patterns" / "user"
+
+
+# Folders beside the user folder that are NOT user libraries: the shipped
+# libraries (when running from source they share the patterns/ tree), helper
+# and data dirs. Compared case-insensitively (Windows).
+_NOT_LIBRARIES = {"user", "lib", "data", "__pycache__", "core", "nicks", "essentials"}
+
+
+def _is_library_name(name: str) -> bool:
+    return (bool(name) and name.lower() not in _NOT_LIBRARIES
+            and not name.startswith(".") and name not in (".", "..")
+            and not any(c in name for c in '/\\:*?"<>|'))
+
+
+def _library_dirs(pdir: Path) -> list:
+    """Add-on library folders beside the user folder (same parent, which is the
+    engine's user_libraries_root in both frozen and source runs)."""
+    root = pdir.parent
+    if not root.is_dir():
+        return []
+    return sorted(d for d in root.iterdir() if d.is_dir() and _is_library_name(d.name))
 
 
 def _snapshot_sqlite(src: Path, dst: Path) -> None:
@@ -157,12 +181,16 @@ def create_backup(dest_zip, categories: Optional[Iterable[str]] = None,
                         zf.write(snap, "data/ledger.db")
                         files.append("ledger.db")
                 elif cat == "patterns":
-                    if pdir.exists():
-                        for f in sorted(pdir.rglob("*")):
+                    trees = [(pdir, "patterns/user")]
+                    trees += [(d, f"patterns/libraries/{d.name}") for d in _library_dirs(pdir)]
+                    for base, arc in trees:
+                        if not base.exists():
+                            continue
+                        for f in sorted(base.rglob("*")):
                             if f.is_file() and "__pycache__" not in f.parts:
-                                rel = f.relative_to(pdir).as_posix()
-                                zf.write(f, f"data/patterns/user/{rel}")
-                                files.append(f"patterns/user/{rel}")
+                                rel = f.relative_to(base).as_posix()
+                                zf.write(f, f"data/{arc}/{rel}")
+                                files.append(f"{arc}/{rel}")
                 if files:
                     manifest["categories"][cat] = {"count": len(files), "files": files}
             zf.writestr(MANIFEST_NAME, json.dumps(manifest, indent=2))
@@ -243,21 +271,32 @@ def restore_backup(zip_path, categories: Optional[Iterable[str]] = None, *,
                     report[cat] = "replaced"
                 elif cat == "patterns":
                     pdir.mkdir(parents=True, exist_ok=True)
-                    proot = pdir.resolve()
-                    n = 0
+                    n, libs = 0, set()
                     for name in zf.namelist():
-                        if name.startswith("data/patterns/user/") and not name.endswith("/"):
-                            rel = name[len("data/patterns/user/"):]
-                            out = (pdir / rel).resolve()
-                            # Zip-slip guard: a crafted backup with ../ or an
-                            # absolute path in an entry name must not write
-                            # outside the patterns folder.
-                            if not out.is_relative_to(proot):
-                                continue
-                            out.parent.mkdir(parents=True, exist_ok=True)
-                            out.write_bytes(zf.read(name))
-                            n += 1
-                    report[cat] = f"{n} file(s) restored"
+                        if name.endswith("/"):
+                            continue
+                        if name.startswith("data/patterns/user/"):
+                            base, rel = pdir, name[len("data/patterns/user/"):]
+                        elif name.startswith("data/patterns/libraries/"):
+                            lib, _, rel = name[len("data/patterns/libraries/"):].partition("/")
+                            if not rel or not _is_library_name(lib):
+                                continue      # never into core/lib/data/user etc.
+                            base = pdir.parent / lib
+                            libs.add(lib)
+                        else:
+                            continue
+                        out = (base / rel).resolve()
+                        # Zip-slip guard: a crafted backup with ../ or an
+                        # absolute path in an entry name must not write
+                        # outside its own pattern folder.
+                        if not out.is_relative_to(base.resolve()):
+                            continue
+                        out.parent.mkdir(parents=True, exist_ok=True)
+                        out.write_bytes(zf.read(name))
+                        n += 1
+                    report[cat] = f"{n} file(s) restored" + (
+                        f" incl. {len(libs)} library(ies): {', '.join(sorted(libs))}"
+                        if libs else "")
                 elif cat == "ledger":
                     snap = Path(tmp) / "ledger.db"
                     snap.write_bytes(zf.read("data/ledger.db"))

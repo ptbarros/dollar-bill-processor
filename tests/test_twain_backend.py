@@ -53,9 +53,17 @@ FAKE = textwrap.dedent(r'''
 
 @pytest.fixture
 def helper(tmp_path, monkeypatch):
-    exe = tmp_path / "dd_twain_helper.exe"
-    exe.write_text(FAKE.format(py=sys.executable).lstrip())
-    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    if sys.platform == "win32":
+        # Windows can't run a shebang script named .exe; wrap it in a .cmd that
+        # runs it with this Python (CreateProcess launches .cmd via cmd.exe).
+        script = tmp_path / "fake_twain_helper.py"
+        script.write_text(FAKE.format(py=sys.executable).lstrip())
+        exe = tmp_path / "dd_twain_helper.cmd"
+        exe.write_text(f'@"{sys.executable}" "{script}" %*\n')
+    else:
+        exe = tmp_path / "dd_twain_helper.exe"
+        exe.write_text(FAKE.format(py=sys.executable).lstrip())
+        exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("DD_TWAIN_HELPER", str(exe))
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     return exe
