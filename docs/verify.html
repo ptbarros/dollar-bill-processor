@@ -109,17 +109,18 @@
     <a href="#builds">Builds</a>
     <a href="#gaps">Not fixed yet</a>
     <a href="#ask-your-ai">Have an AI check us</a>
+    <a href="#ai-findings">What AIs found</a>
   </nav>
 
   <!-- SHORT VERSION -->
   <section class="card" id="short">
     <h2>The short version</h2>
     <ul>
-      <li><b>It runs on your computer.</b> Your scans, results, ledger, settings and patterns stay on your machine. There's no account and no cloud processing.</li>
+      <li><b>It runs on your computer.</b> Your scans, results, ledger, settings and patterns stay on your machine unless you choose to send something (<i>Send to Paul</i>, or the optional AI features listed below). There's no account, and scanning never uses the cloud.</li>
       <li><b>One automatic connection:</b> at startup it asks GitHub whether there's a newer version. You can turn that off. Every other connection happens only when you click something.</li>
       <li><b>No tracking or analytics.</b> The app has none of its own, and we switch off the analytics that come built into one of the libraries we use.</li>
       <li><b>No admin rights.</b> It installs just for your user account. It adds no services, startup entries or system-wide changes (just its shortcuts and an uninstall entry), and nothing keeps running after you close it.</li>
-      <li><b>Open source</b> (AGPL-3.0), and the installers are built by public GitHub Actions from that source.</li>
+      <li><b>Open source</b> (AGPL-3.0), and the installers are built by public GitHub Actions from that source, with <a href="#builds">two past exceptions</a>.</li>
       <li><b>Some things aren't fixed yet,</b> and we list them <a href="#gaps">below</a> instead of hoping you don't notice.</li>
     </ul>
   </section>
@@ -141,15 +142,15 @@
           <td>Don't click Update. See the <a href="#gaps">integrity-check gap</a>.</td></tr>
       <tr><td>Help → Send to Paul <span class="tag click">on click</span></td>
           <td>fancydetective.com (the developer's own server)</td>
-          <td>Only what you tick in the dialog. A <i>"See exactly what will be sent"</i> button shows the contents first. Your home folder path, account name and API keys are removed. Other folder names are kept. It needs a group code from the developer.</td>
+          <td>Only what you tick in the dialog, which can include bill scans and their results, screenshots, log files, settings and basic system information (CPU, graphics card, OS). A <i>"See exactly what will be sent"</i> button opens each file for you to read first. Your home folder path, account name and API keys are removed from logs, settings, results and your note. Other folder names are kept, and the name you enter is sent as typed. It needs a group code from the developer.</td>
           <td>Don't use it.</td></tr>
       <tr><td>AI pattern helpers <span class="tag click">on click</span></td>
           <td>api.anthropic.com or api.openai.com</td>
-          <td>Your typed request (including any example serials you type), the pattern's script and its built-in example serials. It never sends bill images, your ledger or your scan results. It only works with <i>your own</i> API key. The <i>Test</i> button in Settings sends just the words "Say 'OK'" to check the key.</td>
+          <td>Your typed request (including any example serials you type), the earlier messages in that chat, and the pattern's script, description, tier, odds and built-in example serials. It never sends bill images, your ledger or your scan results. It only works with <i>your own</i> API key. The <i>Test</i> button in Settings sends just the words "Say 'OK'" to check the key.</td>
           <td>Leave the AI key fields in Settings blank (the AI features are then greyed out).</td></tr>
       <tr><td>Star-note online lookup <span class="tag click">on click</span></td>
           <td>Opens mycurrencycollection.com in your browser</td>
-          <td><b>The star note's serial number is part of the web address</b>, so that site sees it.</td>
+          <td><b>The star note's serial number is part of the web address</b>, so that site sees it. If the series is unknown, it opens the site's blank form and copies the serial to your clipboard instead.</td>
           <td>Don't use the right-click lookup. The built-in star-note data works offline.</td></tr>
       <tr><td>Help → User Guide <span class="tag click">on click</span></td>
           <td>github.com, <i>only</i> if the built-in copy is missing</td>
@@ -196,7 +197,7 @@ grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
     <h3>Features that change your files (they ask first)</h3>
     <ul>
       <li><b>Organize Folder</b> renames, rotates and straightens your scans, re-saves them as JPEG and <b>deletes the originals</b> (including PNG/TIFF). The confirmation dialog says so. Keep a copy if your originals matter to you.</li>
-      <li><b>File Strap</b> moves a finished strap's files into your Straps folder. It asks for confirmation first and refuses to sweep a general-purpose folder.</li>
+      <li><b>File Strap</b> moves a finished strap's files into your Straps folder (or copies them, if you turn on <i>"Keep originals when filing a strap"</i> in Settings). It asks for confirmation first and refuses to sweep a general-purpose folder.</li>
       <li><b>Backups</b> (File → Backup) leave out your API keys and group code unless you choose to include them.</li>
     </ul>
 
@@ -226,7 +227,7 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py te
   </section>
 
   <!-- BUILDS -->
-  <section class="card" id="builds">
+  <section class="card" id="builds" style="scroll-margin-top:76px">
     <h2>How the installers are built</h2>
     <ul>
       <li>Release installers are built by <b>public GitHub Actions</b> from a version tag (<code>.github/workflows/build.yml</code>). Each run's log is public on the repo's Actions tab.</li>
@@ -299,6 +300,34 @@ Please audit those claims against the actual code, as a skeptic. Do not trust th
 6. Anything else: obfuscated code, shell commands built from user input, unsafe YAML/pickle loading, hard-coded secrets.
 
 For each claim on the page, say whether it is TRUE, FALSE or UNVERIFIABLE, and cite file and line. Then list anything risky that the page's "Not fixed yet" section fails to disclose. Be specific; don't give generic advice.</code></pre>
+  </section>
+
+  <!-- AI FINDINGS -->
+  <section class="card" id="ai-findings">
+    <h2>What AI audits found, and what we did</h2>
+    <p class="sub">Before publishing this page we ran the audit pack through Gemini and ChatGPT ourselves. This is everything they raised that wasn't already on this page. If your AI raises one of these, here's the answer. If it raises something new, <a href="https://github.com/ptbarros/dollar-bill-processor/blob/main/SECURITY.md">tell us</a> and it goes on this list. We did not change the instructions in the audit pack to get friendlier verdicts; the pack only gained more evidence.</p>
+
+    <h3>Real, and fixed in vNEXT</h3>
+    <ul>
+      <li><b>The updater would download from any address GitHub's answer pointed to.</b> It now refuses anything but this project's own release files. <i>(Gemini)</i></li>
+      <li><b>The backup function included API keys unless told otherwise.</b> The app's backup dialog already defaulted to leaving them out, but the underlying function and its command-line mode didn't. Now they do too. <i>(Gemini)</i></li>
+      <li><b>Opening a review bundle relied on Python's built-in protection against bad file paths.</b> That protection works, but the app now checks every path itself and refuses the bundle outright. <i>(Gemini)</i></li>
+      <li><b>The analytics switch-off could be undone</b> by an existing <code>YOLO_OFFLINE=false</code> setting on your computer. It's now forced on. <i>(ChatGPT)</i></li>
+      <li><b>The note in a <i>Send to Paul</i> report wasn't scrubbed.</b> A path or key pasted into it now gets removed like everywhere else. <i>(ChatGPT)</i></li>
+      <li><b>This page said more than the code does</b> in a few places: system changes, data staying local, the star-note lookup, what the AI chat sends, File Strap's copy option, and the hand-built releases. All corrected above. <i>(ChatGPT)</i></li>
+    </ul>
+
+    <h3>Real, and disclosed rather than fixed (so far)</h3>
+    <ul>
+      <li>Backup restores aren't checked before writing; the packaged-app self-test covers one edition; the build's GitHub Actions are pinned by tag. All three are in <a href="#gaps">Not fixed yet</a>.</li>
+    </ul>
+
+    <h3>Raised, but not real</h3>
+    <ul>
+      <li><b>"One pattern can change another pattern's lookup data."</b> Each pattern loads its own copy of its data file, even when two patterns use the same file. <code>tests/test_datafile_isolation.py</code> runs a pattern that rewrites its data and checks the other pattern is unaffected.</li>
+      <li><b>"Shared helper tables are only copied one level deep, so nested tables leak between patterns."</b> True in principle, but no shared table has anything nested in it. <code>tests/test_sandbox_shared_tables_flat.py</code> fails if one is ever added.</li>
+      <li><b>"The <i>Send to Paul</i> preview may only list file names."</b> It opens each file and shows its text or image (<code>gui/report_preview_dialog.py</code>). That file wasn't in the audit pack, so the AI couldn't see it.</li>
+    </ul>
   </section>
 </main>
 
