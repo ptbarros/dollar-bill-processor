@@ -230,9 +230,9 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
     <h2>How the installers are built</h2>
     <ul>
       <li>Release installers are built by <b>public GitHub Actions</b> from a version tag (<code>.github/workflows/build.yml</code>). Each run's log is public on the repo's Actions tab.</li>
-      <li><b>Two exceptions:</b> the v1.14.0 release and the v1.15.1 macOS <code>.dmg</code> were uploaded by hand, not built by CI.</li>
+      <li><b>Two exceptions:</b> the v1.14.0 release and the v1.15.1 macOS <code>.dmg</code> were uploaded by hand, not built by CI. You can see this on GitHub: those files have no matching run on the Actions tab.</li>
       <li><b>Not code-signed.</b> A signing certificate is an expensive yearly cost for a free hobby project, so Windows and macOS warn on first launch. Only download from the <a href="https://github.com/ptbarros/dollar-bill-processor/releases">official Releases page</a>.</li>
-      <li><b>The detection model isn't secret.</b> The app ships a file called <code>detector.bin</code>. It's just <code>best.onnx</code> renamed, and both <code>best.onnx</code> and <code>best.pt</code> are in the public repo.</li>
+      <li><b>The detection model isn't secret.</b> Dollar Detective ships it as <code>best.onnx</code> and <code>best.pt</code>, both public in the repo. The companion Crop Detective tool ships a file called <code>detector.bin</code>, which is just <code>best.onnx</code> renamed (<code>crop_tool.spec</code>).</li>
     </ul>
   </section>
 
@@ -242,7 +242,7 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
     <p class="sub">Known weaknesses as of vNEXT, roughly most important first. When one is fixed, it comes off this list.</p>
 
     <div class="gap"><b>Updates aren't integrity-checked.</b>
-      <p>The in-app updater downloads the installer from GitHub over HTTPS, but doesn't check a checksum or signature before running it. You're trusting GitHub and HTTPS. To be careful, download updates yourself from the Releases page.</p></div>
+      <p>The in-app updater only downloads from this project's GitHub Releases, over HTTPS, but it doesn't check a checksum or signature before running the installer. You're trusting GitHub and HTTPS. To be careful, download updates yourself from the Releases page.</p></div>
 
     <div class="gap"><b>API keys are stored as plain text.</b>
       <p>If you enter an Anthropic or OpenAI key, it's saved unencrypted in <code>user_settings.yaml</code> in your data folder. Anyone or anything that can read your files can read it. Use a key with a spending limit.</p></div>
@@ -250,8 +250,8 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
     <div class="gap"><b>A malicious pattern can freeze the app.</b>
       <p>Some Lua text-search patterns can take an extremely long time inside a single built-in call, which the instruction watchdog can't interrupt. That hangs pattern matching until you force-quit. It can't read or change files. Only install patterns from people you trust.</p></div>
 
-    <div class="gap"><b>Imported zip files have no size limit.</b>
-      <p>A deliberately crafted <code>.ddpat</code> or backup file could expand to fill your disk. It can't write outside the app's folders (see above).</p></div>
+    <div class="gap"><b>Imported zip files have no size limit, and restores aren't checked.</b>
+      <p>A deliberately crafted <code>.ddpat</code> or backup file could expand to fill your disk. It can't write outside the app's folders (see above). A restore also writes the backup's settings and ledger back as they are, without checking them first. Only restore backups you made yourself.</p></div>
 
     <div class="gap"><b>Report scans keep their metadata.</b>
       <p>Bill images attached to <i>Send to Paul</i> are sent unmodified, so any EXIF data your scanner wrote travels with them. Scanners rarely write anything personal, but phone photos can include location.</p></div>
@@ -262,8 +262,8 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
     <div class="gap"><b>lupa 2.6 has an open CVE.</b>
       <p>CVE-2026-34444 has no fixed lupa release. As described in the sandbox section, it needs a Python object inside Lua, and none ever reaches a pattern. A regression test enforces that.</p></div>
 
-    <div class="gap"><b>CI doesn't run the unit tests.</b>
-      <p>The build runs a self-test that starts the packaged app and checks it, but the <code>tests/</code> suite is run by hand before releases, not automatically.</p></div>
+    <div class="gap"><b>Automated testing is thin.</b>
+      <p>The build starts the packaged app and checks that it works, but only for one Windows edition (DirectML); the other installers aren't run. The <code>tests/</code> suite is run by hand before releases, not automatically.</p></div>
 
     <p style="margin-top:18px">Found something we missed? Please <a href="https://github.com/ptbarros/dollar-bill-processor/security/advisories/new">report it privately</a> (see <a href="https://github.com/ptbarros/dollar-bill-processor/blob/main/SECURITY.md">SECURITY.md</a>).</p>
   </section>
@@ -279,8 +279,8 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
       <li><b>Upload it</b> to your AI chat, the same way you'd attach a document.</li>
       <li><b>Type:</b> <code>Follow the instructions in this file.</code></li>
     </ol>
-    <p>The file contains instructions for the AI, the claims on this page, every risky-looking line in the whole codebase (network, deleting files, starting programs) and the security-relevant files in full. The AI checks each claim and answers TRUE, FALSE or CAN'T TELL, then gives you a plain-English verdict.</p>
-    <div class="note"><b>How to tell whether the AI really read it:</b> its answer should cite file names and line numbers, like <code>updater.py:138</code>. Look one or two up in the file yourself. <b>If the answer has no line numbers, the AI didn't read the code, so don't trust its verdict either way.</b> The file is large (about 230 KB of text). Claude and Gemini read all of it. Some chat apps only skim large uploads; if yours does, try another.</div>
+    <p>The file contains instructions for the AI, the claims on this page, facts computed from the repository (license, commit history, model files), every risky-looking line in the whole codebase (network, deleting files, starting programs) and the security-relevant code. The AI checks each claim and answers TRUE, FALSE or CAN'T TELL, then gives you a plain-English verdict.</p>
+    <div class="note"><b>How to tell whether the AI really read it:</b> its answer should cite file names and line numbers, like <code>updater.py:138</code>. Look one or two up in the file yourself. <b>If the answer has no line numbers, the AI didn't read the code, so don't trust its verdict either way.</b> The file is large (about 250 KB of text). Claude and Gemini read all of it. Some chat apps only skim large uploads; if yours does, try another.</div>
     <p class="check"><b>Check:</b> why trust the audit pack itself? It's built by the same public GitHub Actions run that builds the installers, from the same commit, and the commit is printed at the top. Every file in it has a SHA-256 fingerprint you can compare with the repository. Running <code>python tools/make_audit_pack.py</code> at that commit rebuilds the identical file.</p>
 
     <h3>Thorough check: for developers</h3>

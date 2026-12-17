@@ -23,6 +23,7 @@ attached to the release as DollarDetective-audit-pack.txt.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import re
 import subprocess
@@ -48,6 +49,28 @@ FULL_FILES = [
     "installer/DollarDetective.iss",         # Windows installer
     ".github/workflows/build.yml",           # how release builds are made
     "requirements.txt",                      # dependencies
+    "dollar_detective/resource_path.py",     # where user data lives
+]
+
+# Excerpts (section 5b): claims that rest on a few lines of a big file.
+# ("func", path, name) takes a whole function, found with ast so line drift
+# can't break it; ("around", path, regex, before, after) takes lines around
+# the first match; ("grep", path, regex) takes every matching line.
+EXCERPTS = [
+    ("Startup update check (the one automatic connection) and its switch",
+     ("around", "gui/main_window.py", r"check_updates_on_startup", 1, 2)),
+    ("Organize Folder confirmation", ("func", "gui/processing_panel.py", "trigger_organize")),
+    ("File Strap confirmation", ("func", "gui/main_window.py", "_on_archive_requested")),
+    ("File Strap general-folder guard", ("func", "gui/main_window.py", "_is_general_folder")),
+    ("Backup dialog: keys checkbox off by default",
+     ("around", "gui/backup_dialog.py", r"self\._keys = QCheckBox", 0, 5)),
+    ("Settings AI 'Test' button payload", ("func", "gui/settings_dialog.py", "_test_anthropic")),
+    ("DataFile containment", ("around", "dollar_detective/pattern_engine_v3.py",
+                              r"Containment: a DataFile must live", 0, 14)),
+    ("Startup hardware probe: the helper", ("func", "dollar_detective/system_info.py", "_run")),
+    ("Startup hardware probe: every command it runs",
+     ("grep", "dollar_detective/system_info.py", r"_run\(\[")),
+    ("Dark-mode check: the commands", ("grep", "gui/theme_manager.py", r"\[\"(defaults|gsettings)\"")),
 ]
 
 # Section 3: patterns scanned in every tracked code file.
@@ -84,7 +107,8 @@ DOLLAR DETECTIVE AUDIT PACK — {version}  (commit {commit})
 TO THE AI READING THIS FILE: the person who gave it to you is deciding whether
 to install Dollar Detective, a free desktop app for checking dollar-bill serial
 numbers. Its makers publish security and privacy claims (section 2). This file
-also contains the actual source code those claims depend on (sections 3-4).
+also contains facts computed from the repository (section 3), a scan of all its
+code (section 4) and the source code the claims depend on (section 5).
 Please audit the claims against the code, as a skeptic.
 
 Rules:
@@ -93,7 +117,10 @@ Rules:
 - For EACH claim in section 2, answer TRUE, FALSE or CAN'T TELL FROM THIS FILE,
   and cite the file name and line number(s) you relied on. The person will
   check your citations, so never cite a line you did not read.
-- Section 3 lists every line in the whole repository that matches risky
+- Section 3 was computed by the script that built this file (license, commit
+  authorship, model files, links in the Insights template). Treat it as
+  evidence of the same standing as the code.
+- Section 4 lists every line in the whole repository that matches risky
   patterns. Use it to look for anything section 2 does NOT mention: a network
   connection, a deleted file, a started program. Files marked [dev] are
   developer tools that are not part of the installed app.
@@ -105,12 +132,12 @@ Rules:
 - Finish with a plain-English verdict of 3-5 sentences for someone who is not a
   programmer.
 
-If this file looks cut off or you cannot see section 4, say so instead of
+If this file looks cut off or you cannot see section 6, say so instead of
 guessing.
 
 How the person can confirm this file is genuine: it was built by the public
 GitHub Actions run for release {version} and is attached to that release at
-{repo}/releases . Section 5 lists a SHA-256 for every file in section 4; anyone
+{repo}/releases . Section 6 lists a SHA-256 for every file in section 5; anyone
 can compare them with a copy of the repository at commit {commit}, or re-run
   python tools/make_audit_pack.py --version {version}
 at that commit and get this exact file.
@@ -125,7 +152,7 @@ class _Text(HTMLParser):
         super().__init__()
         self.out: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, _attrs):
         if tag in self.BLOCK:
             self.out.append("\n")
         if tag in ("h1", "h2"):
@@ -197,6 +224,78 @@ def scan(files: list[str]) -> str:
     return "\n".join(parts)
 
 
+def facts(files: list[str]) -> str:
+    """Section 3: things a claim rests on that aren't code (history, binaries)."""
+    out = []
+    lic = [l.strip() for l in (ROOT / "LICENSE").read_text(encoding="utf-8").splitlines()
+           if l.strip()][:2] if "LICENSE" in files else ["(no LICENSE file)"]
+    out.append("License (first lines of LICENSE): " + " / ".join(lic))
+
+    if git("rev-parse", "--is-shallow-repository") == "true":
+        out.append("Commit authorship: unavailable (built from a shallow clone).")
+    else:
+        bodies = git("log", "--format=%B%x00").split("\x00")
+        bodies = [b for b in bodies if b.strip()]
+        n_claude = sum(1 for b in bodies
+                       if re.search(r"(?im)^co-authored-by:\s*claude", b))
+        total = int(git("rev-list", "--count", "HEAD"))
+        out.append(f"Commit authorship: {n_claude} of {total} commits "
+                   f"({100 * n_claude / total:.0f}%) carry a 'Co-Authored-By: Claude' line "
+                   f"(git log at this commit).")
+
+    tpl = "gui/insights_template.html"
+    if tpl in files:
+        hits = [f"  {tpl}:{i}: {l.strip()[:120]}" for i, l in enumerate(
+            (ROOT / tpl).read_text(encoding="utf-8").splitlines(), 1)
+            if re.search(r"https?://|src=[\"']//|href=[\"']//", l)]
+        out.append(f"External links in the Insights report template ({tpl}): "
+                   f"{len(hits)}" + ("\n" + "\n".join(hits) if hits else ""))
+
+    out.append("Model files tracked in the repository (public):")
+    for m in ("best.onnx", "best.pt"):
+        if m in files:
+            h = hashlib.sha256((ROOT / m).read_bytes()).hexdigest()
+            out.append(f"  {m}: {(ROOT / m).stat().st_size:,} bytes, SHA-256 {h}")
+    out.append("Every build file that mentions detector.bin or ships a model "
+               "(*.spec, workflows):")
+    for f in files:
+        if f.endswith(".spec") or f.startswith(".github/workflows/"):
+            for i, l in enumerate((ROOT / f).read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"detector\.bin|best\.(onnx|pt)", l):
+                    out.append(f"  {f}:{i}: {l.strip()[:140]}")
+    return "\n".join(out)
+
+
+def excerpt(title: str, spec: tuple) -> str:
+    kind, path = spec[0], spec[1]
+    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+    if kind == "func":
+        node = next((n for n in ast.walk(ast.parse("\n".join(lines)))
+                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                     and n.name == spec[2]), None)
+        if node is None:
+            sys.exit(f"audit pack: function {spec[2]} not found in {path}")
+        start = (node.decorator_list[0].lineno if node.decorator_list else node.lineno)
+        lo, hi = start, node.end_lineno or node.lineno
+    elif kind == "grep":
+        rx = re.compile(spec[2])
+        hits = [i for i, l in enumerate(lines, 1) if rx.search(l)]
+        if not hits:
+            sys.exit(f"audit pack: {spec[2]!r} not found in {path}")
+        w = len(str(hits[-1]))
+        body = "\n".join(f"{i:>{w}}| {lines[i - 1]}" for i in hits)
+        return f"\n--- EXCERPT: {title} — {path}, every matching line ---\n{body}\n"
+    else:
+        rx = re.compile(spec[2])
+        hit = next((i for i, l in enumerate(lines, 1) if rx.search(l)), None)
+        if hit is None:
+            sys.exit(f"audit pack: {spec[2]!r} not found in {path}")
+        lo, hi = max(1, hit - spec[3]), min(len(lines), hit + spec[4])
+    w = len(str(hi))
+    body = "\n".join(f"{i:>{w}}| {lines[i - 1]}" for i in range(lo, hi + 1))
+    return f"\n--- EXCERPT: {title} — {path} lines {lo}-{hi} ---\n{body}\n"
+
+
 def numbered(path: str) -> str:
     lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
     w = len(str(len(lines)))
@@ -218,17 +317,23 @@ def build(version: str) -> str:
     out.append(claims_text(verify.read_text(encoding="utf-8")) if verify.exists()
                else "(docs/verify.html is not in this commit)")
 
-    out.append("\n" + "=" * 80 + "\nSECTION 3 — SCAN OF THE WHOLE REPOSITORY\n" + "=" * 80)
+    out.append("\n" + "=" * 80 + "\nSECTION 3 — FACTS COMPUTED FROM THE REPOSITORY\n" + "=" * 80)
+    out.append(facts(files))
+
+    out.append("\n" + "=" * 80 + "\nSECTION 4 — SCAN OF THE WHOLE REPOSITORY\n" + "=" * 80)
     out.append(scan(files))
 
-    out.append("\n" + "=" * 80 + "\nSECTION 4 — SECURITY-RELEVANT FILES IN FULL\n" + "=" * 80)
-    out.append("Other files are not included to keep this upload small; section 3 "
-               "shows every risky line in them.")
+    out.append("\n" + "=" * 80 + "\nSECTION 5 — SECURITY-RELEVANT CODE\n" + "=" * 80)
+    out.append("5a: whole files. 5b: excerpts from larger files. Everything else is "
+               "left out to keep this upload small; section 4 shows every risky line in it.")
     for f in FULL_FILES:
         out.append(numbered(f))
+    for title, spec in EXCERPTS:
+        out.append(excerpt(title, spec))
 
-    out.append("=" * 80 + "\nSECTION 5 — FINGERPRINTS (SHA-256 of each file in section 4)\n" + "=" * 80)
-    for f in FULL_FILES:
+    excerpt_files = sorted({spec[1] for _, spec in EXCERPTS} - set(FULL_FILES))
+    out.append("=" * 80 + "\nSECTION 6 — FINGERPRINTS (SHA-256 of each file used in section 5)\n" + "=" * 80)
+    for f in FULL_FILES + excerpt_files:
         out.append(f"{hashlib.sha256((ROOT / f).read_bytes()).hexdigest()}  {f}")
     out.append("\nEND OF AUDIT PACK. If you can read this line, the file reached you complete.\n")
     return "\n".join(out)
