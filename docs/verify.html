@@ -118,7 +118,7 @@
       <li><b>It runs on your computer.</b> Your scans, results, ledger, settings and patterns stay on your machine. There's no account and no cloud processing.</li>
       <li><b>One automatic connection:</b> at startup it asks GitHub whether there's a newer version. You can turn that off. Every other connection happens only when you click something.</li>
       <li><b>No tracking or analytics.</b> The app has none of its own, and we switch off the analytics that come built into one of the libraries we use.</li>
-      <li><b>No admin rights.</b> It installs just for your user account. It adds no services, startup entries or system changes, and nothing keeps running after you close it.</li>
+      <li><b>No admin rights.</b> It installs just for your user account. It adds no services, startup entries or system-wide changes (just its shortcuts and an uninstall entry), and nothing keeps running after you close it.</li>
       <li><b>Open source</b> (AGPL-3.0), and the installers are built by public GitHub Actions from that source.</li>
       <li><b>Some things aren't fixed yet,</b> and we list them <a href="#gaps">below</a> instead of hoping you don't notice.</li>
     </ul>
@@ -135,8 +135,8 @@
           <td>api.github.com (this project's releases list)</td>
           <td>A plain request for the releases list. No ID, serials or data from your computer. GitHub sees your IP address, as with any website.</td>
           <td>Settings → uncheck <i>"Check for updates on startup"</i></td></tr>
-      <tr><td>Download an update <span class="tag click">on click</span></td>
-          <td>github.com (release files)</td>
+      <tr><td>Download an update, or go back to an earlier version <span class="tag click">on click</span></td>
+          <td>api.github.com (to find the file), then github.com (release files)</td>
           <td>Nothing. It just downloads the installer over HTTPS.</td>
           <td>Don't click Update. See the <a href="#gaps">integrity-check gap</a>.</td></tr>
       <tr><td>Help → Send to Paul <span class="tag click">on click</span></td>
@@ -216,12 +216,12 @@ grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
       <li><b>Allow-list only.</b> A pattern sees string, math and table functions, plus our helpers. It has no file, OS, network or module loading.</li>
       <li><b>No way back into Python.</b> The Lua engine (lupa) starts with <code>register_eval=False</code> and <code>register_builtins=False</code>, and <code>python</code> is set to <code>nil</code>.</li>
       <li><b>No Python objects reach a pattern.</b> Everything handed to a pattern is turned into plain Lua numbers, strings and tables first. Anything else is refused, not passed through. That also makes a known lupa weakness (CVE-2026-34444) unreachable here, because it needs a Python object to work on.</li>
-      <li><b>Only plain text code is loaded</b>, so precompiled Lua bytecode can't be smuggled in. Each run gets its own copies of the shared libraries, so one pattern can't tamper with what the next one sees.</li>
+      <li><b>Only plain text code is loaded</b>, so precompiled Lua bytecode can't be smuggled in. Each run gets its own copies of the shared libraries, so one pattern can't tamper with what the next one sees. A pattern's data file is loaded separately for that pattern, even if another pattern uses the same file, so a pattern can only change its own lookup data.</li>
       <li><b>Runaway limits:</b> an instruction-count watchdog that a pattern can't catch and ignore, and a 128 MB memory cap per run.</li>
     </ul>
     <p class="check"><b>Check:</b> read <code>dollar_detective/pattern_sandbox.py</code> and run the regression tests, which include real escape attempts that must fail:</p>
 <pre><code>pip install -r requirements.txt pytest
-pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</code></pre>
+pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py tests/test_datafile_isolation.py</code></pre>
     <p>The sandbox has one known gap, a way to freeze the app (not to escape it). It's listed under <a href="#gaps">Not fixed yet</a>.</p>
   </section>
 
@@ -257,7 +257,7 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
       <p>Bill images attached to <i>Send to Paul</i> are sent unmodified, so any EXIF data your scanner wrote travels with them. Scanners rarely write anything personal, but phone photos can include location.</p></div>
 
     <div class="gap"><b>Dependencies aren't pinned.</b>
-      <p>The build installs the newest allowed version of each library (<code>&gt;=</code> ranges, no lockfile), so two builds can contain different library versions.</p></div>
+      <p>The build installs the newest allowed version of each library (<code>&gt;=</code> ranges, no lockfile), so two builds can contain different library versions. The GitHub Actions the build uses are referenced by version tag, not by a fixed commit.</p></div>
 
     <div class="gap"><b>lupa 2.6 has an open CVE.</b>
       <p>CVE-2026-34444 has no fixed lupa release. As described in the sandbox section, it needs a Python object inside Lua, and none ever reaches a pattern. A regression test enforces that.</p></div>

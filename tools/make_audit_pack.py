@@ -59,6 +59,12 @@ FULL_FILES = [
 EXCERPTS = [
     ("Startup update check (the one automatic connection) and its switch",
      ("around", "gui/main_window.py", r"check_updates_on_startup", 1, 2)),
+    ("Star-note lookup: the web address it builds",
+     ("func", "dollar_detective/star_notes.py", "online_lookup_url")),
+    ("Star-note lookup: right-click menu item and the only openUrl in the results list",
+     ("around", "gui/results_list.py", r"online = QAction\(label, self\)", 0, 16)),
+    ("DataFile is loaded separately for every pattern (no sharing between patterns)",
+     ("around", "dollar_detective/pattern_engine_v3.py", r"# Load external data file if specified", 0, 6)),
     ("Organize Folder confirmation", ("func", "gui/processing_panel.py", "trigger_organize")),
     ("File Strap confirmation", ("func", "gui/main_window.py", "_on_archive_requested")),
     ("File Strap general-folder guard", ("func", "gui/main_window.py", "_is_general_folder")),
