@@ -784,6 +784,8 @@ class PatternEngineV3:
                     ctx['data_by_key'] = info.data_by_key
 
                 result = self.sandbox.execute(info.script, ctx)
+                if not result.success:
+                    self._report_pattern_error(name, result.error)
                 if result.success and result.matched:
                     matches.append(PatternMatchV3(
                         name=name,
@@ -810,6 +812,22 @@ class PatternEngineV3:
             m.name,
         ))
         return matches
+
+    def _report_pattern_error(self, name: str, error: str) -> None:
+        """Log a pattern's run error once per (pattern, error) per engine, so a
+        broken or misfed pattern is visible in the debug log without flooding it
+        (it would otherwise repeat for every bill)."""
+        seen = self.__dict__.setdefault('_reported_errors', set())
+        key = (name, (error or '')[:200])
+        if key in seen:
+            return
+        seen.add(key)
+        try:
+            from dollar_detective.debug_logger import dlog
+        except Exception:       # e.g. the web app, which vendors only the engine
+            print(f"[pattern error] {name}: {error}")
+            return
+        dlog("pattern.error", pattern=name, error=(error or '')[:500])
 
     def classify_simple(self, serial: str, metadata: dict = None) -> List[str]:
         """Return just pattern names."""
