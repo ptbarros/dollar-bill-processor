@@ -150,7 +150,7 @@ def read_review_bundle(zip_path, extract_dir) -> dict:
     extract_dir = Path(extract_dir)
     extract_dir.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as zf:
-        zf.extractall(extract_dir)  # safe: zipfile drops ".." and absolute paths (see ZipFile.extract docs)
+        zf.extractall(extract_dir)
 
     manifest = {}
     mp = extract_dir / MANIFEST_NAME
