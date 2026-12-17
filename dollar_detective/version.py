@@ -19,8 +19,12 @@ __version__ = "1.19.0"
 def _git_short_hash():
     """Return the short commit hash (with a -dirty suffix if the tree has
     uncommitted changes) when running from a git checkout, else None."""
-    root = Path(__file__).resolve().parent
-    if not (root / ".git").exists():
+    # The checkout root is one level up since the package refactor moved this
+    # file into dollar_detective/ (that silently hid the hash in About from
+    # Oct 2026 until 1.19.x). Check both, like resource_path does.
+    here = Path(__file__).resolve().parent
+    root = next((c for c in (here, here.parent) if (c / ".git").exists()), None)
+    if root is None:
         return None
     try:
         rev = subprocess.run(

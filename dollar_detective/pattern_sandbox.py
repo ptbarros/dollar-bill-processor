@@ -24,6 +24,12 @@ class LuaExecutionResult:
     debug_log: list = field(default_factory=list)  # Debug log entries from log() calls
 
 
+# Exact builtin types that pass into Lua as plain Lua values (type(), not
+# isinstance: a subclass such as numpy.float64 is converted explicitly instead).
+_PLAIN = (str, bool, int, float)
+_KEYS = (str, int)
+
+
 class PatternSandbox:
     """
     Secure Lua execution environment for pattern scripts.
@@ -513,7 +519,10 @@ class PatternSandbox:
         # DataFile table, built once and cached) runs uncapped; only the
         # pattern's own run is held to MAX_RUN_MEMORY on top of that.
         lua.set_max_memory(0)
-        lua_ctx = self._python_to_lua(ctx)
+        try:
+            lua_ctx = self._python_to_lua(ctx)
+        except TypeError as e:
+            return LuaExecutionResult(success=False, error=f"Unsupported context value: {e}")
         lua.set_max_memory(self.MAX_RUN_MEMORY, total=False)
 
         try:
@@ -552,14 +561,13 @@ class PatternSandbox:
         # Add digit_list as Lua array (1-indexed)
         digit_list = ctx.get('digit_list', [])
         if digit_list:
-            lua_digits = lua.table_from(digit_list)
-            lua_table['digit_list'] = lua_digits
+            lua_table['digit_list'] = self._convert_to_lua(digit_list, 'ctx.digit_list')
 
-        # Add metadata
+        # Add metadata. Converted all the way down (table_from alone converts only
+        # the top level, so a nested value would reach Lua as a live Python object).
         metadata = ctx.get('metadata', {})
         if metadata:
-            lua_metadata = lua.table_from(metadata)
-            lua_table['metadata'] = lua_metadata
+            lua_table['metadata'] = self._convert_to_lua(metadata, 'ctx.metadata')
 
         # Add external data if present (from DataFile)
         data = ctx.get('data')
@@ -572,19 +580,50 @@ class PatternSandbox:
 
         return lua_table
 
-    def _convert_to_lua(self, obj: Any) -> Any:
-        """Recursively convert Python object to Lua table."""
-        lua = self._get_lua()
+    def _convert_to_lua(self, obj: Any, path: str = 'value') -> Any:
+        """Convert a Python value into plain Lua values, all the way down.
 
-        if isinstance(obj, dict):
-            return lua.table_from({
-                k: self._convert_to_lua(v) for k, v in obj.items()
-            })
-        elif isinstance(obj, list):
-            return lua.table_from([self._convert_to_lua(item) for item in obj])
-        else:
-            # Primitives (str, int, float, bool, None) pass through
+        Nothing the pattern can see may be a live Python object: lupa's
+        attribute_filter can be bypassed (lupa 2.6, PYSEC-2026-2613), so the
+        sandbox must never hand Lua a Python handle at all. Builtin
+        str/int/float/bool/None pass through; numpy scalars (the image
+        analysis produces numpy.float64, and other paths can produce float32 /
+        int64 / bool_, which lupa would otherwise pass as Python objects) are
+        converted exactly with .item(); dicts/lists/tuples are converted
+        recursively. Anything else raises TypeError -- fail closed and say
+        where, rather than guess and give a pattern wrong input."""
+        if obj is None or type(obj) in _PLAIN:
             return obj
+        if type(obj).__module__ == 'numpy' and getattr(obj, 'shape', None) == ():
+            return self._convert_to_lua(obj.item(), path)
+        lua = self._get_lua()
+        if isinstance(obj, dict):
+            # Fast path (every pattern run converts ctx.metadata): a flat dict of
+            # plain keys and values needs no per-value work.
+            if all(type(k) in _KEYS and (v is None or type(v) in _PLAIN)
+                   for k, v in obj.items()):
+                return lua.table_from(obj)
+            out = {}
+            for k, v in obj.items():
+                if type(k) not in _KEYS:
+                    raise TypeError(f"{path}: key {k!r} is a {type(k).__name__}, not str/int")
+                # Inline the common cases (plain value, numpy scalar) -- this runs
+                # for every pattern on every bill.
+                if v is None or type(v) in _PLAIN:
+                    out[k] = v
+                elif type(v).__module__ == 'numpy' and getattr(v, 'shape', None) == () \
+                        and type(v.item()) in _PLAIN:
+                    out[k] = v.item()
+                else:
+                    out[k] = self._convert_to_lua(v, f"{path}.{k}")
+            return lua.table_from(out)
+        if isinstance(obj, (list, tuple)):
+            if all(v is None or type(v) in _PLAIN for v in obj):
+                return lua.table_from(list(obj))
+            return lua.table_from([self._convert_to_lua(v, f"{path}[{i}]")
+                                   for i, v in enumerate(obj)])
+        raise TypeError(f"{path} is a {type(obj).__module__}.{type(obj).__name__}; "
+                        "patterns only receive text, numbers, true/false and tables")
 
     def _convert_to_lua_cached(self, obj: Any) -> Any:
         """Convert an immutable DataFile payload to a Lua table once and reuse it.
@@ -801,7 +840,12 @@ def create_context(serial: str, metadata: dict = None) -> dict:
     from datetime import date
 
     # Build metadata with current date defaults
-    meta = metadata.copy() if metadata else {}
+    # numpy scalars (the image analysis yields numpy.float64) become plain
+    # Python numbers here, once per bill, so the per-pattern conversion in
+    # PatternSandbox._convert_to_lua takes its fast path ~170 times per bill.
+    meta = {k: (v.item() if type(v).__module__ == 'numpy' and getattr(v, 'shape', None) == ()
+                else v)
+            for k, v in (metadata or {}).items()}
     today = date.today()
     meta.setdefault('current_year', today.year)
     meta.setdefault('current_month', today.month)
