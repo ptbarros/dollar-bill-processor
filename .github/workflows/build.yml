@@ -369,6 +369,10 @@ jobs:
           { echo "## What's new in ${GITHUB_REF_NAME}"; echo ""; cat /tmp/body.txt; } > RELEASE_NOTES.md
           echo "----- release notes -----"; cat RELEASE_NOTES.md
       - name: Build audit pack (verify.html "Have an AI check us")
+        # Never let the pack block a release: if the script breaks (e.g. a
+        # refactor renamed an excerpted function), the installers still
+        # publish and only the pack is missing. Check the job log for a warning.
+        continue-on-error: true
         # One text file anyone can upload to an AI chat to check docs/verify.html
         # against this commit's code. Deterministic: re-running the script at
         # this tag reproduces it byte-for-byte. Fixed asset name so
