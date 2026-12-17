@@ -168,6 +168,22 @@ library was removed, 2026-09-16). Before landing such a change, flag it to the w
 if that isn't practical, the web app can absorb it by guarding the read. The web repo
 does NOT auto-update — pattern changes need a re-vendor + rebuild there.
 
+**`pattern_sandbox.py` is security-critical for the web app.** Its admin Pattern
+Workshop runs Lua typed into a browser, through this sandbox, on the server that holds
+the member database and uploaded reports. On desktop the sandbox guards patterns the
+user chose to install; on the web it guards text typed into a form. So a sandbox fix
+needs a prompt re-vendor **and deploy** on the web side, not just the next routine sync.
+Also note: a `DataFile:` must resolve beside its pattern or in `patterns/data` (the web
+vendor tree is flatter than an install, so a pattern breaking that rule fails there first).
+
+**Commit messages are the handover to the web side.** The web session is cleared between
+re-vendors and starts from its own docs, so a commit that touches a vendored file must
+say in its message: what changed for the web app, what was tested (with results), and
+what is still NOT fixed. Write it at commit time, when the context is freshest. A
+heads-up message to the `dd-web` session is welcome but must not be the only channel.
+Don't commit in the web repo uninvited: sync and test there, then hand over (it owns
+the commit, its DESIGN/DEPLOY notes, and the deploy).
+
 ## Notes
 
 - User patterns in `patterns/user/` are gitignored
