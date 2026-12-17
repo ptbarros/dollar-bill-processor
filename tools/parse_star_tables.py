@@ -7,12 +7,13 @@ Output (one row per monthly star printing) feeds dollar_detective/star_notes.py:
         > patterns/data/star_notes/printings_1_1995.csv
 (Chart URLs: f<year>_s.html, or f<year><letter>s.html for e.g. 2017A.)
 
-The chart is a transcription of the BEP's monthly production reports. It is
-third-party, and *.csv is gitignored, so the generated files stay local until
-Paul decides on permission / we build from the BEP PDFs directly (bep.gov has
-those back to ~FY2009; the PDFs also say Sheets vs Regular, which the chart
-doesn't). We deliberately do NOT scrape mycurrencycollection.com (no
-permission, per Ed 2026-11-27).
+The chart is a transcription of the BEP's monthly production reports. The site
+invites reuse ("feel free to use, copy, steal, &c. anything you'd like"; see
+patterns/data/star_notes/SOURCES.md), so the generated files are committed and
+shipped. The app prefers the BEP PDFs themselves (they also say Sheets vs
+Regular, which the chart doesn't) and uses chart rows only before Oct 2002.
+We deliberately do NOT scrape mycurrencycollection.com (no permission, per Ed
+2026-11-27).
 """
 
 import argparse

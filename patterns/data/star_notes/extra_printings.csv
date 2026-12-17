@@ -1,1 +1,8 @@
 denomination,series,district,prefix,month,facility,start,end,quantity,usage,kind,note
+1,2009,D,,Apr 11,DC,1,3200000,3200000,,missing,in the Apr 2011 BEP report but garbled there (no * on the end serial) -- figures from the uspapermoney.io star-note chart
+1,2009,H,,Oct 12,FW,1,320000,320000,,missing,not in the BEP monthly report -- figures from the uspapermoney.io star-note chart
+1,2013,B,,Oct 14,DC,1,250000,250000,,missing,not in the BEP monthly report -- figures from the uspapermoney.io star-note chart
+1,2013,B,,Nov 14,DC,3200001,9600000,6400000,,missing,not in the BEP monthly report -- figures from the uspapermoney.io star-note chart
+1,2013,A,,Nov 15,DC,1,6400000,6400000,,missing,not in the BEP monthly report -- figures from the uspapermoney.io star-note chart
+1,2013,G,,Sep 16,FW,9600001,10150000,550000,,missing,not in the BEP monthly report -- figures from the uspapermoney.io star-note chart
+1,2021,E,,Mar 26,DC,1,400000,400000,,missing,the Mar 2026 BEP report has no readable text -- figures from the uspapermoney.io star-note chart

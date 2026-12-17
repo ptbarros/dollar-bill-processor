@@ -30,7 +30,7 @@ def _source(run) -> str:
         return "Added by hand (est)"
     if run.kind:
         return "Added by hand"
-    return "BEP report" if run.source else "chart (local)"
+    return "BEP report" if run.source else "uspapermoney chart"
 
 
 class StarRunsDialog(QDialog):
@@ -44,7 +44,8 @@ class StarRunsDialog(QDialog):
             "Star-note runs as the label counts them: each printing split into "
             "3.2M-serial runs, numbered by serial block then print date; a reprint "
             "of the same serials is its own run. Figures come from the BEP's monthly "
-            "production reports (2002 on).")
+            "production reports (2002 on) and, for earlier printings, the star-note "
+            "charts at uspapermoney.io.")
         intro.setWordWrap(True)
         layout.addWidget(intro)
 
@@ -191,7 +192,7 @@ class StarRunsDialog(QDialog):
         if runs:
             extra = f" · {len(dup_numbers)} reprinted" if dup_numbers else ""
             local = sum(1 for r in runs if not r.source and not r.kind)
-            extra += f" · {local} from the local chart" if local else ""
+            extra += f" · {local} from the uspapermoney chart" if local else ""
             hand = sum(1 for r in runs if r.kind)
             extra += f" · {hand} added by hand" if hand else ""
             self.summary.setText(

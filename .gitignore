@@ -25,9 +25,11 @@ debug_output/
 !patterns/core/low_runs.csv
 !patterns/core/zip_codes.csv
 !patterns/Essentials/*.csv
-# Star-note printings parsed from the BEP monthly reports (public-domain US
-# government data). The uspapermoney-derived printings_*.csv stay local.
+# Star-note printings: parsed from the BEP monthly reports (public-domain US
+# government data) and from uspapermoney.io's charts (the site invites reuse;
+# see patterns/data/star_notes/SOURCES.md).
 !patterns/data/star_notes/bep_printings_*.csv
+!patterns/data/star_notes/printings_*.csv
 !patterns/data/star_notes/extra_printings.csv
 serial_numbers_*.csv
 results.csv
