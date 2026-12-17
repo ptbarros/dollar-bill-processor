@@ -73,7 +73,7 @@
   pre code{color:var(--text)}
   p code,li code,td code{background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:0 5px;color:var(--text)}
   .check{font-size:13px;color:var(--muted);margin:4px 0 0}
-  .check::before{content:"Check: ";font-weight:700;color:var(--text)}
+  .check b:first-child{color:var(--text)}
 
   .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;font-weight:700;
     font-size:14.5px;border:1px solid transparent;cursor:pointer;
@@ -96,7 +96,7 @@
   <p class="lede">You're being asked to install a program on your computer, so don't just take our word that it's safe. This page lists every connection Dollar Detective makes, every file it changes and the weak spots we know about. Each claim comes with a way to check it in the <a href="https://github.com/ptbarros/dollar-bill-processor">public source code</a>.</p>
 
   <div class="note">
-    <b>Written with AI, and we say so.</b> Dollar Detective is built by one collector working with an AI coding assistant (Anthropic's Claude). About 91% of the commits in the repository are marked as co-written by Claude. That's why this page exists: AI-written code deserves the same scrutiny as any other code, so we give you everything you need to check it, including <a href="#ask-your-ai">a prompt to hand to your own AI</a>.
+    <b>Written with AI, and we say so.</b> Dollar Detective is built by one collector working with an AI coding assistant (Anthropic's Claude). About 91% of the commits in the repository are marked as co-written by Claude. That's why this page exists: AI-written code deserves the same scrutiny as any other code, so we give you everything you need to check it, including <a href="#ask-your-ai">one file you can hand to your own AI</a>.
   </div>
 
   <p class="lede" style="font-size:14px">Facts checked against release <b>vNEXT</b>. If the code changes, the checks below still work, so run them on whatever version you have.</p>
@@ -108,7 +108,7 @@
     <a href="#sandbox">Pattern sandbox</a>
     <a href="#builds">Builds</a>
     <a href="#gaps">Not fixed yet</a>
-    <a href="#ask-your-ai">Ask your AI</a>
+    <a href="#ask-your-ai">Have an AI check us</a>
   </nav>
 
   <!-- SHORT VERSION -->
@@ -145,7 +145,7 @@
           <td>Don't use it.</td></tr>
       <tr><td>AI pattern helpers <span class="tag click">on click</span></td>
           <td>api.anthropic.com or api.openai.com</td>
-          <td>Your typed request (including any example serials you type), the pattern's script and its built-in example serials. It never sends bill images, your ledger or your scan results. It only works with <i>your own</i> API key.</td>
+          <td>Your typed request (including any example serials you type), the pattern's script and its built-in example serials. It never sends bill images, your ledger or your scan results. It only works with <i>your own</i> API key. The <i>Test</i> button in Settings sends just the words "Say 'OK'" to check the key.</td>
           <td>Leave the AI key fields in Settings blank (the AI features are then greyed out).</td></tr>
       <tr><td>Star-note online lookup <span class="tag click">on click</span></td>
           <td>Opens mycurrencycollection.com in your browser</td>
@@ -155,16 +155,20 @@
           <td>github.com, <i>only</i> if the built-in copy is missing</td>
           <td>Nothing. It just opens a web page.</td>
           <td>Not needed. The guide normally opens from your own disk.</td></tr>
+      <tr><td>Help links <span class="tag click">on click</span></td>
+          <td>Open in your browser: YouTube how-to videos for getting an AI key (Settings), the GitHub Releases page (update dialog)</td>
+          <td>Nothing. They just open a web page.</td>
+          <td>Don't click them.</td></tr>
     </table>
     </div>
     <p>The text-recognition models are bundled with the app and never downloaded at run time.</p>
     <h3>No hidden analytics</h3>
     <p>The detection library we use (Ultralytics YOLO) sends usage analytics by default. We turn that off with <code>YOLO_OFFLINE=true</code> before it loads. The Insights report is a self-contained file: it loads no web fonts and no outside scripts.</p>
-    <p class="check">search the code for anything that opens a connection or a browser. This list should account for every match:</p>
+    <p class="check"><b>Check:</b> search the code for anything that opens a connection or a browser. This list should account for every match:</p>
 <pre><code>grep -rn "urlopen\|requests\.\|http\.client\|QNetworkAccessManager\|webbrowser\|openUrl\|anthropic\|openai" dollar_detective gui run_gui.py
 grep -rn YOLO_OFFLINE run_gui.py dollar_detective/yolo_backend.py
 grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
-    <p class="check">or watch it from outside: run the app with a firewall that logs connections (Little Snitch, Windows Firewall logging, OpenSnitch). With the update check off, a normal scan-and-review session should make no connections at all.</p>
+    <p class="check"><b>Check:</b> or watch it from outside: run the app with a firewall that logs connections (Little Snitch, Windows Firewall logging, OpenSnitch). With the update check off, a normal scan-and-review session should make no connections at all.</p>
   </section>
 
   <!-- FILES -->
@@ -175,12 +179,18 @@ grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
       <li><b>Windows:</b> installs per user (<code>PrivilegesRequired=lowest</code>), so no admin prompt. It adds no services, scheduled tasks or PATH changes and doesn't start at login. Only the standard uninstall entry is added.</li>
       <li><b>Nothing runs after you close it.</b> No background updater, no tray process.</li>
     </ul>
-    <p class="check"><code>installer/DollarDetective.iss</code>: read the <code>[Run]</code>, <code>[Registry]</code> and <code>[Tasks]</code> sections (there is no <code>[Registry]</code> section).</p>
+    <p class="check"><b>Check:</b> <code>installer/DollarDetective.iss</code>: read the <code>[Run]</code>, <code>[Registry]</code> and <code>[Tasks]</code> sections (there is no <code>[Registry]</code> section).</p>
 
     <h3>Where your data lives</h3>
     <ul>
       <li>Settings, patterns, corrections and the ledger live in one per-user folder: <code>%APPDATA%\DollarDetective</code> (Windows), <code>~/Library/Application Support/DollarDetective</code> (macOS) or <code>~/.config/DollarDetective</code> (Linux).</li>
       <li>Scans and crops go only to the folders you choose.</li>
+    </ul>
+
+    <h3>Other programs it starts</h3>
+    <ul>
+      <li><b>At startup:</b> a quick hardware check that asks the system for your CPU and graphics card names (<code>wmic</code>/PowerShell on Windows, <code>lspci</code> on Linux, <code>system_profiler</code> on macOS). The result goes into the app's local log file. It only leaves your computer inside a <i>Send to Paul</i> report, and only if you send one. It also asks the system whether you use dark mode.</li>
+      <li><b>When you click:</b> your file manager (to show a folder), the bundled scanner helper (Windows in-app scanning), and the downloaded installer (when you choose to update).</li>
     </ul>
 
     <h3>Features that change your files (they ask first)</h3>
@@ -195,7 +205,7 @@ grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
       <li>Shared pattern bundles (<code>.ddpat</code>) and backup restores can only write inside the app's own pattern and data folders. A file named something like <code>../../evil</code> is refused.</li>
       <li>A pattern's data file (<code>DataFile:</code>) must sit next to the pattern or in the shared <code>patterns/data</code> folder. A pattern can't use it to read other files on your disk.</li>
     </ul>
-    <p class="check"><code>grep -n "is_relative_to" dollar_detective/backup_manager.py dollar_detective/pattern_engine_v3.py</code></p>
+    <p class="check"><b>Check:</b> <code>grep -n "is_relative_to" dollar_detective/backup_manager.py dollar_detective/pattern_engine_v3.py</code></p>
   </section>
 
   <!-- SANDBOX -->
@@ -209,7 +219,7 @@ grep -c "https://" gui/insights_template.html      # expect 0</code></pre>
       <li><b>Only plain text code is loaded</b>, so precompiled Lua bytecode can't be smuggled in. Each run gets its own copies of the shared libraries, so one pattern can't tamper with what the next one sees.</li>
       <li><b>Runaway limits:</b> an instruction-count watchdog that a pattern can't catch and ignore, and a 128 MB memory cap per run.</li>
     </ul>
-    <p class="check">read <code>dollar_detective/pattern_sandbox.py</code> and run the regression tests, which include real escape attempts that must fail:</p>
+    <p class="check"><b>Check:</b> read <code>dollar_detective/pattern_sandbox.py</code> and run the regression tests, which include real escape attempts that must fail:</p>
 <pre><code>pip install -r requirements.txt pytest
 pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</code></pre>
     <p>The sandbox has one known gap, a way to freeze the app (not to escape it). It's listed under <a href="#gaps">Not fixed yet</a>.</p>
@@ -260,10 +270,23 @@ pytest tests/test_sandbox_security.py tests/test_sandbox_no_python_objects.py</c
 
   <!-- ASK YOUR AI -->
   <section class="card" id="ask-your-ai">
-    <h2>Ask your own AI to check us</h2>
-    <p class="sub">Paste this into ChatGPT, Claude, Gemini or any assistant that can read GitHub. It asks for a skeptical audit, not a summary.</p>
+    <h2>Have an AI check us</h2>
+    <p class="sub">Most AI chat apps (ChatGPT, Gemini, Claude on the web) <b>can't open a GitHub repository by themselves</b>. Ask one to "check this project's code" and the honest ones will say they can't; the others will guess. So we package the code for them.</p>
+
+    <h3>Quick check: about 5 minutes, any AI chat</h3>
+    <ol>
+      <li><b>Download the audit pack:</b> <a href="https://github.com/ptbarros/dollar-bill-processor/releases/latest/download/DollarDetective-audit-pack.txt">DollarDetective-audit-pack.txt</a> (one text file, from the latest release).</li>
+      <li><b>Upload it</b> to your AI chat, the same way you'd attach a document.</li>
+      <li><b>Type:</b> <code>Follow the instructions in this file.</code></li>
+    </ol>
+    <p>The file contains instructions for the AI, the claims on this page, every risky-looking line in the whole codebase (network, deleting files, starting programs) and the security-relevant files in full. The AI checks each claim and answers TRUE, FALSE or CAN'T TELL, then gives you a plain-English verdict.</p>
+    <div class="note"><b>How to tell whether the AI really read it:</b> its answer should cite file names and line numbers, like <code>updater.py:138</code>. Look one or two up in the file yourself. <b>If the answer has no line numbers, the AI didn't read the code, so don't trust its verdict either way.</b> The file is large (about 230 KB of text). Claude and Gemini read all of it. Some chat apps only skim large uploads; if yours does, try another.</div>
+    <p class="check"><b>Check:</b> why trust the audit pack itself? It's built by the same public GitHub Actions run that builds the installers, from the same commit, and the commit is printed at the top. Every file in it has a SHA-256 fingerprint you can compare with the repository. Running <code>python tools/make_audit_pack.py</code> at that commit rebuilds the identical file.</p>
+
+    <h3>Thorough check: for developers</h3>
+    <p>Clone the repository, check out the latest release tag, and point a coding agent that can read the whole tree (Claude Code, Codex, Cursor and the like) at it with this prompt:</p>
     <p><button class="btn" id="copybtn" type="button">Copy the prompt</button><span id="copied">Copied ✓</span></p>
-<pre id="prompt"><code>I'm deciding whether to install a desktop app called Dollar Detective. Its source code is public at https://github.com/ptbarros/dollar-bill-processor (check the latest release tag, not just main). Its makers published a list of security and privacy claims at https://dollardetective.online/verify.html.
+<pre id="prompt"><code>I'm deciding whether to install a desktop app called Dollar Detective. You have a local clone of its source code (https://github.com/ptbarros/dollar-bill-processor); check out the latest release tag, not main. Its makers published a list of security and privacy claims at https://dollardetective.online/verify.html.
 
 Please audit those claims against the actual code, as a skeptic. Do not trust the page, the README or code comments. Check the code itself.
 
@@ -275,7 +298,6 @@ Please audit those claims against the actual code, as a skeptic. Do not trust th
 6. Anything else: obfuscated code, shell commands built from user input, unsafe YAML/pickle loading, hard-coded secrets.
 
 For each claim on the page, say whether it is TRUE, FALSE or UNVERIFIABLE, and cite file and line. Then list anything risky that the page's "Not fixed yet" section fails to disclose. Be specific; don't give generic advice.</code></pre>
-    <p class="sub" style="margin-top:12px">If your assistant can't browse, download the source as a ZIP from GitHub and attach it, or point a coding assistant at a clone of the repository.</p>
   </section>
 </main>
 

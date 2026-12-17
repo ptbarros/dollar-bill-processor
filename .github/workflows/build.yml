@@ -368,10 +368,21 @@ jobs:
           # Re-add the heading (grep above stripped it to drop stray '## ' lines).
           { echo "## What's new in ${GITHUB_REF_NAME}"; echo ""; cat /tmp/body.txt; } > RELEASE_NOTES.md
           echo "----- release notes -----"; cat RELEASE_NOTES.md
+      - name: Build audit pack (verify.html "Have an AI check us")
+        # One text file anyone can upload to an AI chat to check docs/verify.html
+        # against this commit's code. Deterministic: re-running the script at
+        # this tag reproduces it byte-for-byte. Fixed asset name so
+        # releases/latest/download/DollarDetective-audit-pack.txt always works.
+        shell: bash
+        run: |
+          mkdir -p artifacts/audit-pack
+          python3 tools/make_audit_pack.py --version "${GITHUB_REF_NAME}" \
+            -o artifacts/audit-pack/DollarDetective-audit-pack.txt
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            artifacts/audit-pack/*
             artifacts/windows-installer/*
             artifacts/windows-installer-cuda/*
             artifacts/windows-installer-directml/*
