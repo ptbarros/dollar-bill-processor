@@ -149,7 +149,14 @@ def read_review_bundle(zip_path, extract_dir) -> dict:
     zip_path = Path(zip_path)
     extract_dir = Path(extract_dir)
     extract_dir.mkdir(parents=True, exist_ok=True)
+    base = extract_dir.resolve()
     with zipfile.ZipFile(zip_path) as zf:
+        # Check every member stays inside extract_dir before extracting
+        # anything. zipfile.extract already strips ".." and absolute paths;
+        # this makes the guarantee explicit and refuses the bundle outright.
+        for name in zf.namelist():
+            if not (base / name).resolve().is_relative_to(base):
+                raise ValueError(f"Review bundle has an unsafe path: {name!r}")
         zf.extractall(extract_dir)
 
     manifest = {}
