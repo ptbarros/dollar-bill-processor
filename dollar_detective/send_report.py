@@ -88,10 +88,12 @@ def make_scrubber(home: Optional[str] = None, user: Optional[str] = None):
     user_re = (re.compile(r"(?<![A-Za-z0-9])" + re.escape(user) + r"(?![A-Za-z0-9])", re.I)
                if user and len(user) >= 3 else None)
 
-    def scrub(text: str) -> str:
+    def scrub(text: str, keep_names: bool = False) -> str:
+        # keep_names: for the sender's own note, where their name (often the
+        # same as the account name) is meant to be there. Paths and keys still go.
         for h in sorted(homes, key=len, reverse=True):
             text = text.replace(h, "~")
-        if user_re:
+        if user_re and not keep_names:
             text = user_re.sub("<user>", text)
         return _KEY_RE.sub("<api-key removed>", text)
     return scrub
@@ -152,7 +154,10 @@ def build_report(dest: Path, *, sender: str, note: str,
         "report_id": uuid.uuid4().hex[:12],
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sender": (sender or "").strip()[:80],
-        "note": (note or "").strip()[:4000],
+        # The note is the sender's own words, but a pasted path or key in it
+        # gets the same treatment as everything else. The sender name is sent
+        # as typed (it is meant to identify them).
+        "note": scrub((note or "").strip()[:4000], keep_names=True),
         "app_version": app_version or system.get("app_version", ""),
         "edition": system.get("edition", ""),
         "os": system.get("os", ""),
