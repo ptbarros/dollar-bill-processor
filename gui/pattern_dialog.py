@@ -2814,7 +2814,24 @@ class PatternDialog(QDialog):
         collisions = pattern_bundle.bundle_collisions(self.engine, manifest)
         overwrite = False
         only = manifest["patterns"][0].get("name", "") if total == 1 else ""
-        if collisions and only:
+        rename = {}
+        if collisions and only and pattern_bundle.is_builtin(self.engine, only):
+            # The built-in always wins a name clash, so the import needs its own name.
+            suggestion = pattern_bundle.suggest_free_name(self.engine, only)
+            prompt = (f"{only} is a built-in pattern, so it can't be replaced.\n\n"
+                      "Import this one under a different name:")
+            while True:
+                new_name, ok = QInputDialog.getText(
+                    self, "Import Pattern", prompt, text=suggestion)
+                if not ok:
+                    return
+                new_name = re.sub(r"[^A-Za-z0-9_]+", "_", new_name.strip()).strip("_").upper()
+                if new_name and new_name not in self.engine.lua_patterns:
+                    break
+                prompt = (f"{new_name} is already in use. Choose another name:"
+                          if new_name else "Enter a name for the pattern:")
+            rename = {only: new_name}
+        elif collisions and only:
             # The normal case: one pattern per file, so it's simply replace or not.
             if QMessageBox.question(
                     self, "Import Pattern",
@@ -2843,7 +2860,8 @@ class PatternDialog(QDialog):
                 return
 
         try:
-            summary = pattern_bundle.import_bundle(self.engine, path, overwrite=overwrite)
+            summary = pattern_bundle.import_bundle(
+                self.engine, path, overwrite=overwrite, rename=rename)
         except Exception as e:
             QMessageBox.critical(self, "Import failed", str(e))
             return
@@ -2862,8 +2880,12 @@ class PatternDialog(QDialog):
 
         lib = summary.get("library") or "user"
         n_in = len(summary["imported"])
-        what = only if only and n_in == 1 else f"{n_in} pattern" + ("" if n_in == 1 else "s")
-        parts = [f"Imported {what} into the “{lib}” library"]
+        if not n_in and summary["errors"]:
+            QMessageBox.warning(self, "Import failed", "\n".join(summary["errors"][:8]))
+            return
+        what = summary["imported"][0] if n_in == 1 else f"{n_in} pattern" + ("" if n_in == 1 else "s")
+        verb = "Replaced" if only and overwrite else "Imported"
+        parts = [f"{verb} {what} {'in' if verb == 'Replaced' else 'into'} the “{lib}” library"]
         if summary["data_files"]:
             parts.append(f"with {summary['data_files']} data file(s)")
         if bundled_labels:
@@ -2871,6 +2893,9 @@ class PatternDialog(QDialog):
         tail = ""
         if summary["skipped"]:
             tail += f"\nSkipped {len(summary['skipped'])} that already existed."
+        if summary["builtin"]:
+            tail += (f"\nSkipped {len(summary['builtin'])} with the same name as a "
+                     "built-in pattern (those can't be replaced).")
         if summary["errors"]:
             tail += "\n\nProblems:\n- " + "\n- ".join(summary["errors"][:8])
         QMessageBox.information(self, "Pattern imported", " ".join(parts) + "." + tail)
