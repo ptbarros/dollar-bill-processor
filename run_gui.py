@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 # No third-party telemetry: ultralytics (CUDA edition / torch path) otherwise
 # sends anonymous usage analytics. Set before anything can import it.
-os.environ.setdefault("YOLO_OFFLINE", "true")
+os.environ["YOLO_OFFLINE"] = "true"   # assign, not setdefault: an inherited "false" must not win
 
 
 def check_dependencies():

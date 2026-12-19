@@ -29,6 +29,11 @@ from dollar_detective.version import __version__
 REPO = "ptbarros/dollar-bill-processor"
 RELEASES_API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases/latest"
+# The only place an update may be downloaded from: this repository's release
+# files on GitHub. The URL comes from GitHub's API, but checking it here means a
+# tampered or unexpected API answer can't make the app download (and then run)
+# an installer from anywhere else.
+DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 
 
 def _parse_version(tag: Optional[str]):
@@ -191,10 +196,19 @@ def release_asset_for_version(version: str, timeout: int = 6):
     return RELEASES_PAGE, None
 
 
+def is_allowed_download(url: str) -> bool:
+    """True only for an HTTPS release file of this repository on GitHub."""
+    return (isinstance(url, str) and url.startswith(DOWNLOAD_PREFIX)
+            and ".." not in url[len(DOWNLOAD_PREFIX):])
+
+
 def download_asset(url: str, progress_cb: Optional[Callable[[int, int], None]] = None,
                    timeout: int = 30) -> Optional[str]:
     """Download an asset to a temp file; return its path or None on failure.
-    progress_cb(downloaded_bytes, total_bytes) is called during the download."""
+    progress_cb(downloaded_bytes, total_bytes) is called during the download.
+    Refuses (returns None) any URL outside this repository's GitHub releases."""
+    if not is_allowed_download(url):
+        return None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "DollarDetective-Updater"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:

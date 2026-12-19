@@ -36,3 +36,13 @@ def test_backup_with_keys_keeps_them(tmp_path):
     s = _restored_settings(zp)
     assert s["ai"]["anthropic_api_key"] == "sk-ant-SECRET"
     assert s["ui"]["report_group_code"] == "GREENBACK42"
+
+
+def test_backup_default_leaves_keys_out(tmp_path):
+    # A caller that doesn't say (the CLI, a script) must not get secrets.
+    dd = _settings(tmp_path)
+    zp = tmp_path / "b.zip"
+    create_backup(zp, ["settings"], data_dir=dd)
+    s = _restored_settings(zp)
+    assert s["ai"]["anthropic_api_key"] == ""
+    assert s["ui"]["report_group_code"] == ""

@@ -127,8 +127,11 @@ def _snapshot_sqlite(src: Path, dst: Path) -> None:
 # Create
 # ---------------------------------------------------------------------------
 def create_backup(dest_zip, categories: Optional[Iterable[str]] = None,
-                  include_api_keys: bool = True, data_dir=None, patterns_dir=None) -> dict:
+                  include_api_keys: bool = False, data_dir=None, patterns_dir=None) -> dict:
     """Write a backup .zip. Returns the manifest dict (also stored in the zip).
+
+    include_api_keys: off by default, so a backup never carries API keys or the
+    group code unless the caller asks for them explicitly.
 
     patterns_dir: the engine's real user-pattern directory; pass it from the GUI
     so dev/frozen resolution can't diverge. Falls back to the computed default.
@@ -336,13 +339,15 @@ def _main():
     ap = argparse.ArgumentParser(description="Dollar Detective backup/restore.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("backup"); b.add_argument("dest"); b.add_argument("--data-dir")
-    b.add_argument("--no-keys", action="store_true")
+    b.add_argument("--include-keys", action="store_true",
+                   help="also back up API keys and the group code (off by default)")
+    b.add_argument("--no-keys", action="store_true", help=argparse.SUPPRESS)  # old flag; now the default
     r = sub.add_parser("restore"); r.add_argument("src"); r.add_argument("--data-dir")
     r.add_argument("--ledger", choices=["merge", "replace"], default="merge")
     sub.add_parser("info").add_argument("src")
     a = ap.parse_args()
     if a.cmd == "backup":
-        m = create_backup(a.dest, include_api_keys=not a.no_keys, data_dir=a.data_dir)
+        m = create_backup(a.dest, include_api_keys=a.include_keys and not a.no_keys, data_dir=a.data_dir)
         print(json.dumps(m, indent=2))
     elif a.cmd == "restore":
         print(json.dumps(restore_backup(a.src, ledger_mode=a.ledger, data_dir=a.data_dir), indent=2))

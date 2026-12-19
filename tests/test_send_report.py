@@ -247,3 +247,16 @@ def test_prune_local_reports_only_old_app_files(tmp_path):
     assert keep_new.exists() and not_ours.exists()
     assert not gone_zip.exists() and not gone_png.exists()
     assert sr.prune_local_reports(tmp_path / "missing") == 0
+
+
+def test_note_is_scrubbed_but_keeps_the_senders_name(tmp_path):
+    # A path or key pasted into the note is removed like everywhere else;
+    # the person's own name (often also the account name) stays.
+    note = "Kelly here. Scans are in /home/kelly/scans, key sk-ant-abcdefghijklmnop123"
+    m = sr.build_report(tmp_path / "n.zip", sender="Kelly", note=note, system={}, scrub=SCRUB)
+    txt = zipfile.ZipFile(tmp_path / "n.zip").read("note.txt").decode()
+    for text in (m["note"], txt):
+        assert "Kelly here" in text
+        assert "/home/kelly" not in text and "~/scans" in text
+        assert "sk-ant-" not in text
+    assert m["sender"] == "Kelly"

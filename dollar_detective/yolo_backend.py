@@ -242,6 +242,6 @@ def load_detector(yolo_model_path, use_gpu=False, onnx_path=None):
     # Ultralytics sends anonymous usage analytics (Google Analytics) and does
     # DNS "am I online" probes unless told it is offline. This app never wants
     # either: the model is local. Must be set before ultralytics is imported.
-    os.environ.setdefault("YOLO_OFFLINE", "true")
+    os.environ["YOLO_OFFLINE"] = "true"   # assign, not setdefault: an inherited "false" must not win
     from ultralytics import YOLO
     return YOLO(str(pt_path)), False
