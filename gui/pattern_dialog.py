@@ -374,24 +374,23 @@ class PatternDialog(QDialog):
         # Pattern-bundle buttons (share the actual patterns, not just the on/off
         # list — includes any DataFile CSV/JSON a pattern needs).
         bundle_layout = QHBoxLayout()
-        export_bundle_btn = QPushButton("Export Bundle…")
+        export_bundle_btn = QPushButton("Export Pattern…")
         export_bundle_btn.setToolTip(
-            "Save the selected pattern(s) — including any data file they use — to a "
-            "single shareable .ddpat file. Select patterns in the list first, or "
-            "export all your patterns.")
+            "Save the selected pattern — including any data file it uses — to a "
+            ".ddpat file you can share. Select a pattern in the list first.")
         export_bundle_btn.clicked.connect(self._export_bundle)
         bundle_layout.addWidget(export_bundle_btn)
 
-        import_bundle_btn = QPushButton("Import Bundle…")
+        import_bundle_btn = QPushButton("Import Pattern…")
         import_bundle_btn.setToolTip(
-            "Load patterns from a shared .ddpat bundle — copies the patterns (and "
-            "their data files) into your library.")
+            "Add a pattern someone shared with you as a .ddpat file, including any "
+            "data file it uses.")
         import_bundle_btn.clicked.connect(self._import_bundle)
         bundle_layout.addWidget(import_bundle_btn)
 
         remove_library_btn = QPushButton("Remove Library…")
         remove_library_btn.setToolTip(
-            "Remove an add-on library you imported from a bundle. "
+            "Remove an add-on library you imported from a .ddpat file. "
             "Deletes that library's patterns; the built-in patterns are not affected.")
         remove_library_btn.clicked.connect(self._remove_library)
         bundle_layout.addWidget(remove_library_btn)
@@ -2748,32 +2747,20 @@ class PatternDialog(QDialog):
         return names
 
     def _export_bundle(self):
-        """Export the selected pattern(s) — plus any data files — to a .ddpat bundle."""
+        """Export the selected pattern — plus any data file — to a .ddpat file."""
         from PySide6.QtWidgets import QFileDialog
         from dollar_detective import pattern_bundle
         names = self._selected_pattern_names()
         if not names:
-            # Nothing selected -> offer to export all of the user's own patterns.
-            user_names = [n for n, p in self.engine.lua_patterns.items()
-                          if getattr(p, "library", "user") == "user"]
-            if not user_names:
-                QMessageBox.information(
-                    self, "Export Bundle",
-                    "Select one or more patterns in the list to export, or create "
-                    "some of your own first.")
-                return
-            if QMessageBox.question(
-                    self, "Export Bundle",
-                    f"No patterns are selected. Export all {len(user_names)} of your "
-                    "own patterns?",
-                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
-                return
-            names = user_names
+            QMessageBox.information(
+                self, "Export Pattern",
+                "Select a pattern in the list first, then click Export Pattern.")
+            return
 
-        default_name = (names[0] if len(names) == 1 else "patterns") + pattern_bundle.BUNDLE_EXT
+        default_name = names[0] + pattern_bundle.BUNDLE_EXT
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export Pattern Bundle", default_name,
-            f"Pattern bundle (*{pattern_bundle.BUNDLE_EXT})")
+            self, "Export Pattern", default_name,
+            f"Dollar Detective pattern (*{pattern_bundle.BUNDLE_EXT})")
         if not path:
             return
         if not path.lower().endswith(pattern_bundle.BUNDLE_EXT):
@@ -2790,25 +2777,26 @@ class PatternDialog(QDialog):
             QMessageBox.critical(self, "Export failed", str(e))
             return
 
-        msg = (f"Exported {summary['count']} pattern(s)"
+        msg = (f"Exported {names[0]}"
                + (f" and {summary['data_files']} data file(s)" if summary['data_files'] else "")
                + (f" with {summary['labels']} custom label(s)" if summary.get('labels') else "")
                + (f" with {summary['aka']} alias set(s)" if summary.get('aka') else "")
                + f" to:\n{summary['path']}\n\nShare this file — the recipient uses "
-                 "“Import Bundle…” to add these patterns.")
+                 "“Import Pattern…” in the Pattern Manager to add it.")
         if summary["missing_data"]:
             miss = ", ".join(f"{n} ({df})" for n, df in summary["missing_data"])
             msg += f"\n\nNote: data file(s) not found, so those patterns may not work "\
                    f"for the recipient: {miss}"
-        QMessageBox.information(self, "Bundle exported", msg)
+        QMessageBox.information(self, "Pattern exported", msg)
 
     def _import_bundle(self):
-        """Import patterns (and their data files) from a shared .ddpat bundle."""
+        """Import from a shared .ddpat file. Export writes one pattern per file now,
+        but older files can hold several, so import still handles any number."""
         from PySide6.QtWidgets import QFileDialog
         from dollar_detective import pattern_bundle
         path, _ = QFileDialog.getOpenFileName(
-            self, "Import Pattern Bundle", "",
-            f"Pattern bundle (*{pattern_bundle.BUNDLE_EXT} *.zip)")
+            self, "Import Pattern", "",
+            f"Dollar Detective pattern (*{pattern_bundle.BUNDLE_EXT} *.zip)")
         if not path:
             return
 
@@ -2820,16 +2808,26 @@ class PatternDialog(QDialog):
 
         total = len(manifest.get("patterns", []))
         if not total:
-            QMessageBox.information(self, "Import Bundle", "The bundle has no patterns.")
+            QMessageBox.information(self, "Import Pattern", "This file has no patterns in it.")
             return
 
         collisions = pattern_bundle.bundle_collisions(self.engine, manifest)
         overwrite = False
-        if collisions:
+        only = manifest["patterns"][0].get("name", "") if total == 1 else ""
+        if collisions and only:
+            # The normal case: one pattern per file, so it's simply replace or not.
+            if QMessageBox.question(
+                    self, "Import Pattern",
+                    f"You already have a pattern named {only}.\n\n"
+                    "Replace yours with the one in this file?",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+            overwrite = True
+        elif collisions:
             preview = ", ".join(collisions[:6]) + ("…" if len(collisions) > 6 else "")
             choice = QMessageBox.question(
-                self, "Import Bundle",
-                f"This bundle has {total} pattern(s). {len(collisions)} already exist "
+                self, "Import Pattern",
+                f"This file has {total} pattern(s). {len(collisions)} already exist "
                 f"here:\n{preview}\n\nOverwrite the existing ones? "
                 "(Choose No to keep yours and add only the new ones.)",
                 QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.No)
@@ -2838,8 +2836,9 @@ class PatternDialog(QDialog):
             overwrite = (choice == QMessageBox.Yes)
         else:
             if QMessageBox.question(
-                    self, "Import Bundle",
-                    f"Add {total} pattern(s) from this bundle to your library?",
+                    self, "Import Pattern",
+                    f"Add the pattern {only}?" if only
+                    else f"Add {total} patterns from this file?",
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
                 return
 
@@ -2862,7 +2861,9 @@ class PatternDialog(QDialog):
         self._load_patterns()  # rebuild the tree to show the imported patterns
 
         lib = summary.get("library") or "user"
-        parts = [f"Imported {len(summary['imported'])} pattern(s) into the “{lib}” library"]
+        n_in = len(summary["imported"])
+        what = only if only and n_in == 1 else f"{n_in} pattern" + ("" if n_in == 1 else "s")
+        parts = [f"Imported {what} into the “{lib}” library"]
         if summary["data_files"]:
             parts.append(f"with {summary['data_files']} data file(s)")
         if bundled_labels:
@@ -2872,10 +2873,10 @@ class PatternDialog(QDialog):
             tail += f"\nSkipped {len(summary['skipped'])} that already existed."
         if summary["errors"]:
             tail += "\n\nProblems:\n- " + "\n- ".join(summary["errors"][:8])
-        QMessageBox.information(self, "Bundle imported", " ".join(parts) + "." + tail)
+        QMessageBox.information(self, "Pattern imported", " ".join(parts) + "." + tail)
 
     def _remove_library(self):
-        """Remove an add-on library imported from a bundle (deletes its folder)."""
+        """Remove an add-on library imported from a .ddpat file (deletes its folder)."""
         removable = self.engine.removable_libraries()
         if not removable:
             QMessageBox.information(
@@ -2895,7 +2896,7 @@ class PatternDialog(QDialog):
         if QMessageBox.question(
                 self, "Remove Library",
                 f"Remove the “{name}” library and its {count} pattern(s)? "
-                "This can't be undone from the app (re-import the bundle to get it back).",
+                "This can't be undone from the app (re-import the .ddpat file to get it back).",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
 

@@ -171,8 +171,8 @@ digits. Dollar Detective ships with a large library and lets you add your own:
   (configured in **Settings → AI**); nothing is sent anywhere without your key.
 - **Enable/disable & share** — turn individual patterns or whole libraries on and
   off in the **Pattern Manager**. Share your *setup* (which patterns are on/off) via
-  Export/Import Selection, or share the *patterns themselves* — including any data
-  file they use — as a single `.ddpat` bundle via Export/Import Bundle.
+  Export/Import Selection, or share an *individual pattern* — including any data
+  file it uses — as a `.ddpat` file via Export/Import Pattern.
 
 ---
 

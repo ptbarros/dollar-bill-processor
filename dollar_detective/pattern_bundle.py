@@ -157,11 +157,11 @@ def read_manifest(bundle_path) -> dict:
         try:
             manifest = json.loads(z.read("manifest.json"))
         except KeyError:
-            raise ValueError("Not a valid pattern bundle (no manifest.json).")
+            raise ValueError("Not a valid pattern file (no manifest.json).")
         except Exception as e:
             raise ValueError(f"Could not read the bundle: {e}")
     if not isinstance(manifest, dict) or manifest.get("format") != BUNDLE_FORMAT:
-        raise ValueError("That doesn't look like a Dollar Detective pattern bundle.")
+        raise ValueError("That doesn't look like a Dollar Detective pattern file.")
     return manifest
 
 
