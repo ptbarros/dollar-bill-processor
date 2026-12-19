@@ -11,7 +11,7 @@ Bundle layout (zip):
     data/<datafile basename>      (only for patterns that declare a DataFile)
 
 The manifest records, per pattern, the .lua arcname and the data-file arcname (if
-any). On import each .lua goes into the user patterns dir and its data file is
+any). On import each .lua goes into a user-side library and its data file is
 written alongside it (a sibling); the pattern's ``DataFile:`` header is normalized
 to the bare filename so it resolves next to the .lua regardless of how it was
 declared in the source install.
@@ -157,26 +157,62 @@ def read_manifest(bundle_path) -> dict:
         try:
             manifest = json.loads(z.read("manifest.json"))
         except KeyError:
-            raise ValueError("Not a valid pattern bundle (no manifest.json).")
+            raise ValueError("Not a valid pattern file (no manifest.json).")
         except Exception as e:
             raise ValueError(f"Could not read the bundle: {e}")
     if not isinstance(manifest, dict) or manifest.get("format") != BUNDLE_FORMAT:
-        raise ValueError("That doesn't look like a Dollar Detective pattern bundle.")
+        raise ValueError("That doesn't look like a Dollar Detective pattern file.")
     return manifest
 
 
 def bundle_collisions(engine, manifest) -> list[str]:
-    """Names in the manifest that already exist in the engine or on disk."""
-    dest = Path(engine.user_patterns_dir)
-    hits = []
-    for entry in manifest.get("patterns", []):
-        name = entry.get("name", "")
-        lua_basename = Path(entry.get("file", "")).name
-        if not lua_basename:
-            continue
-        if name in engine.lua_patterns or (dest / lua_basename).exists():
-            hits.append(name)
-    return hits
+    """Names in the manifest that already exist in the engine."""
+    return [e.get("name", "") for e in manifest.get("patterns", [])
+            if e.get("file") and e.get("name", "") in engine.lua_patterns]
+
+
+def is_builtin(engine, name: str) -> bool:
+    """True if ``name`` is a pattern that ships with the app. Those can't be
+    replaced by an import: the built-in always wins a name clash."""
+    info = engine.lua_patterns.get(name)
+    return info is not None and info.library in engine.shipped_library_names()
+
+
+def suggest_free_name(engine, name: str) -> str:
+    """``name`` with the first free _2, _3, ... suffix."""
+    i = 2
+    while f"{name}_{i}" in engine.lua_patterns:
+        i += 1
+    return f"{name}_{i}"
+
+
+def _free_path(folder: Path, filename: str) -> Path:
+    """``folder/filename``, with _2, _3, ... added if that file already exists."""
+    p = folder / filename
+    stem, ext, i = p.stem, p.suffix, 2
+    while p.exists():
+        p = folder / f"{stem}_{i}{ext}"
+        i += 1
+    return p
+
+
+def _data_target(engine, folder: Path, filename: str, content: bytes, replacing) -> Path:
+    """Where to write an imported data file in ``folder`` without changing a file
+    another pattern uses. ``replacing`` is the pattern being replaced (or None):
+    its own data file may be overwritten, but only if no other pattern shares it."""
+    p = folder / filename
+    if not p.exists() or p.read_bytes() == content:
+        return p
+
+    def uses(info) -> bool:
+        return (Path(info.file_path).parent == folder
+                and Path(info.data_file or "").name.lower() == filename.lower())
+
+    others = list(engine.lua_patterns.values()) + list(engine.shadowed_patterns)
+    if (replacing is not None and uses(replacing)
+            and not any(uses(i) for i in others if i is not replacing)):
+        return p
+    return _free_path(folder, filename)
 
 
 def _sanitize_library_name(name: str) -> str:
@@ -197,25 +233,39 @@ def _avoid_reserved_library(engine, lib: str) -> str:
     return f"{lib} (imported)" if lib.lower() in reserved else lib
 
 
-def import_bundle(engine, bundle_path, overwrite=False, library_name=None) -> dict:
-    """Extract a bundle's patterns + data files into a NAMED add-on library folder
-    under the user-data tree, so it shows as its own group and can be removed as
-    one (rather than merging into the flat "user" folder).
+def import_bundle(engine, bundle_path, overwrite=False, library_name=None,
+                  rename=None) -> dict:
+    """Add a .ddpat file's pattern(s) and data files to the user's patterns.
 
-    The library name is, in order: the explicit ``library_name`` argument, the
-    manifest's ``library`` field, or the bundle filename stem. Existing patterns
-    (by name or target filename) are skipped unless ``overwrite`` is True. Calls
-    ``engine.reload()`` at the end. Returns a summary dict: imported, skipped,
-    errors, data_files, library (the folder used), pattern_labels, pattern_aka."""
+    New patterns: a single-pattern file goes into the flat "user" library. A file
+    holding several (older exports) gets its own named add-on library, so it shows
+    as one group and can be removed as one. The name is, in order: the explicit
+    ``library_name`` argument, the manifest's ``library`` field, or the filename.
+
+    Patterns that already exist (by name): skipped unless ``overwrite`` is True,
+    which replaces the existing file where it is. A built-in pattern can't be
+    replaced; it is reported in ``builtin`` unless ``rename`` ({name: new name})
+    gives the incoming one a different name.
+
+    Calls ``engine.reload()`` at the end. Returns a summary dict: imported (final
+    names), skipped, builtin, errors, data_files, library, pattern_labels,
+    pattern_aka. ``library`` is where the last imported pattern went."""
     manifest = read_manifest(bundle_path)
 
-    lib = _avoid_reserved_library(engine, _sanitize_library_name(
-        library_name or manifest.get("library") or Path(bundle_path).stem))
-    root = Path(engine.user_libraries_root())
-    dest = root / lib
-    dest.mkdir(parents=True, exist_ok=True)
+    rename = rename or {}
+    named = library_name or manifest.get("library")
+    if not named and len(manifest.get("patterns", [])) == 1:
+        lib = "user"
+        dest = Path(engine.user_patterns_dir)
+    else:
+        lib = _avoid_reserved_library(engine, _sanitize_library_name(
+            named or Path(bundle_path).stem))
+        dest = (Path(engine.user_patterns_dir) if lib == "user"
+                else Path(engine.user_libraries_root()) / lib)
 
-    imported, skipped, errors = [], [], []
+    imported, skipped, builtin, errors = [], [], [], []
+    original_name: dict[str, str] = {}   # final name -> name in the file
+    landed_in = lib
     data_written: set[str] = set()
     # Catalog collision handling: this library's recipient-local prefix, plus the
     # SKUs already in use here so a sender's SKU is kept when free and re-stamped
@@ -240,28 +290,60 @@ def import_bundle(engine, bundle_path, overwrite=False, library_name=None) -> di
             lua_basename = Path(lua_arc).name  # basename only: no path traversal
             script = z.read(lua_arc).decode("utf-8", errors="replace")
 
+            # The engine goes by the name inside the script, so the manifest must
+            # agree with it or we'd replace (or report) the wrong pattern.
+            inside = engine._parse_lua_metadata(script).get("pattern")
+            if inside and name and inside != name:
+                errors.append(f"{name}: the pattern inside is named {inside}")
+                continue
+
+            new_name = rename.get(name)
+            if new_name and new_name != name:
+                if new_name in engine.lua_patterns or new_name in imported:
+                    errors.append(f"{new_name}: that name is already taken")
+                    continue
+                script = re.sub(r"(?m)^(\s*(?:--\s*)?Pattern:[ \t]*).*$",
+                                lambda mm: mm.group(1) + new_name, script, count=1)
+                lua_basename = re.sub(r"[^a-z0-9_-]+", "_", new_name.lower()) + ".lua"
+                original_name[new_name] = name
+                name = new_name
+
+            existing = engine.lua_patterns.get(name)
+            if existing is not None and is_builtin(engine, name):
+                builtin.append(name)
+                continue
+            if existing is not None and not overwrite:
+                skipped.append(name)
+                continue
+
+            if existing is not None:
+                # Replace it where it is. A second copy elsewhere would clash on
+                # the name, and load order would decide which one is active.
+                target = Path(existing.file_path)
+                into = existing.library
+            else:
+                target = _free_path(dest, lua_basename)
+                into = lib
+
             # Data file (if any): write it as a sibling and normalize the header.
             data_arc = entry.get("data_file")
-            data_basename = None
+            data_target, data_bytes = None, b""
             if data_arc and data_arc in names_in_zip:
-                data_basename = Path(data_arc).name
+                data_bytes = z.read(data_arc)
+                data_target = _data_target(engine, target.parent, Path(data_arc).name,
+                                           data_bytes, existing)
+                data_basename = data_target.name
                 script = re.sub(
                     r'(?im)^(\s*DataFile:\s*).*$',
                     lambda mm: mm.group(1) + data_basename, script)
             elif data_arc:
                 errors.append(f"{name}: data file missing from bundle")
 
-            target = dest / lua_basename
-            exists = target.exists() or (name in engine.lua_patterns)
-            if exists and not overwrite:
-                skipped.append(name)
-                continue
-
             # Catalog SKU: keep the sender's when it's free on this machine; on a
             # clash (or none) re-stamp under this library's prefix. Overwriting an
             # existing pattern keeps that pattern's current recipient SKU (stable).
             try:
-                existing_info = engine.lua_patterns.get(name)
+                existing_info = existing
                 cur_sku = (getattr(existing_info, "catalog", "") or "").strip() \
                     if existing_info else ""
                 m_sku = re.search(r"(?im)^\s*Catalog:\s*(\S+)\s*$", script)
@@ -280,29 +362,33 @@ def import_bundle(engine, bundle_path, overwrite=False, library_name=None) -> di
                 pass
 
             try:
-                if data_basename is not None:
-                    (dest / data_basename).write_bytes(z.read(data_arc))
-                    data_written.add(data_basename)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if data_target is not None:
+                    data_target.write_bytes(data_bytes)
+                    data_written.add(str(data_target))
                 target.write_text(script, encoding="utf-8")
                 imported.append(name)
+                landed_in = into
             except Exception as e:
                 errors.append(f"{name}: {e}")
 
     engine.reload()
     # Labels from the manifest, but only for patterns we actually imported.
     manifest_labels = manifest.get("pattern_labels", {}) or {}
-    imported_labels = {n: manifest_labels[n] for n in imported
-                       if n in manifest_labels and manifest_labels[n]}
+    in_file = {n: original_name.get(n, n) for n in imported}
+    imported_labels = {n: manifest_labels[o] for n, o in in_file.items()
+                       if manifest_labels.get(o)}
     # User-added aliases from the manifest, likewise only for imported patterns.
     manifest_aka = manifest.get("pattern_aka", {}) or {}
-    imported_aka = {n: list(manifest_aka[n]) for n in imported
-                    if n in manifest_aka and manifest_aka[n]}
+    imported_aka = {n: list(manifest_aka[o]) for n, o in in_file.items()
+                    if manifest_aka.get(o)}
     return {
         "imported": imported,
         "skipped": skipped,
+        "builtin": builtin,
         "errors": errors,
         "data_files": len(data_written),
         "pattern_labels": imported_labels,
         "pattern_aka": imported_aka,
-        "library": lib,
+        "library": landed_in,
     }
