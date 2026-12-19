@@ -2865,6 +2865,9 @@ class PatternDialog(QDialog):
         except Exception as e:
             QMessageBox.critical(self, "Import failed", str(e))
             return
+        if summary["imported"]:
+            self._patterns_modified = True   # the preview panel reloads on close
+            self._corpus = None              # example serials may be stale now
 
         # Apply any display-label overrides that travelled with the bundle.
         bundled_labels = summary.get("pattern_labels", {}) or {}
@@ -2876,6 +2879,15 @@ class PatternDialog(QDialog):
                 self.settings.set_pattern_aka(name, aliases)
             self.settings.save()
 
+        # User patterns load switched off by default. Turn a newly imported one on
+        # (like a pattern made from a number list), or it would silently never
+        # match. A replaced pattern keeps the on/off state it had.
+        replaced = bool(only) and overwrite
+        switch_on = bool(only) and not replaced and bool(summary["imported"])
+        if switch_on:
+            self.engine.set_pattern_enabled(summary["imported"][0], True)
+            self.settings.save()
+
         self._load_patterns()  # rebuild the tree to show the imported patterns
 
         lib = summary.get("library") or "user"
@@ -2884,13 +2896,19 @@ class PatternDialog(QDialog):
             QMessageBox.warning(self, "Import failed", "\n".join(summary["errors"][:8]))
             return
         what = summary["imported"][0] if n_in == 1 else f"{n_in} pattern" + ("" if n_in == 1 else "s")
-        verb = "Replaced" if only and overwrite else "Imported"
-        parts = [f"{verb} {what} {'in' if verb == 'Replaced' else 'into'} the “{lib}” library"]
+        verb = "Replaced" if replaced else "Imported"
+        parts = [f"{verb} {what} {'in' if replaced else 'into'} the “{lib}” library"]
         if summary["data_files"]:
             parts.append(f"with {summary['data_files']} data file(s)")
         if bundled_labels:
             parts.append(f"and {len(bundled_labels)} custom label(s)")
         tail = ""
+        if switch_on:
+            tail += "\nIt's switched on."
+        elif n_in and any(not self.engine.lua_patterns[n].enabled
+                          for n in summary["imported"] if n in self.engine.lua_patterns):
+            tail += ("\nIt's switched off. Tick it in the list to use it." if only else
+                     "\nSome are switched off. Tick the ones you want to use in the list.")
         if summary["skipped"]:
             tail += f"\nSkipped {len(summary['skipped'])} that already existed."
         if summary["builtin"]:
@@ -2926,6 +2944,8 @@ class PatternDialog(QDialog):
             return
 
         if self.engine.remove_library(name):
+            self._patterns_modified = True
+            self._corpus = None
             self._load_patterns()  # rebuild the tree without the removed library
             QMessageBox.information(self, "Library removed", f"Removed the “{name}” library.")
         else:
